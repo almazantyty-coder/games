@@ -1414,7 +1414,7 @@ if(RV<PW){const G=cx.createLinearGradient(RV-90,0,RV+30,0);G.addColorStop(0,"rgb
 for(const[x,y,c,s]of LAMPS){if(x>RV||x<cr-8||x>cr+vw+8)continue;const tw=(((now/300+x)|0)%11?1:.4)*(.25+.75*DK);cx.globalAlpha=tw;q(x-1,y-1,c,3,3);cx.globalAlpha=.18*tw;q(x-s,y-s,c,s*2+1,s*2+1);cx.globalAlpha=1}
 cx.setTransform(Z,0,0,Z,0,0);rainFx(vw,vh);godRays(now,vw,vh,cr);if(TS.on){const m=vw/2;q(m-32,8,"#120a1e",64,10);q(m-7,9,"#2a7a3a",14,8);q(Math.round(m+Math.sin(now/350)*28)-1,8,"#ff4fb8",2,10)}
 const HV2=hit(MX/Z+cr,MY/Z-oy);$("tip").textContent=dlgOn?"":ACTH()?ACTH():TS.on?"Click to throw the ring":SB?"SANDBOX · tool: "+TOOL+" · A/D to move · Esc exits":RIDE||TURN?"":HV2?"Click — "+HV2.n:"A/D to glide · wheel to zoom · click rides and stalls · press L three times to go back"}
-function frame(now){if(!window.VRDRIVE)requestAnimationFrame(frame);const dt=Math.min(.05,(now-(frame.l||now))/1000);frame.l=now;cx.setTransform(1,0,0,1,0,0);cx.imageSmoothingEnabled=false;cx.fillStyle="#000";cx.fillRect(0,0,cv.width,cv.height);if(!started)return;if(INT){K=k3;IN[INT](now);if(IH){k3.strokeStyle="#ffd23f";k3.lineWidth=1;k3.strokeRect(IH[0]+.5,IH[1]+.5,IH[2]-1,IH[3]-1)}}if(SCN){K=k2;SCN.startsWith("cat")?SC.cat(now,+SCN[3]):SC[SCN]&&SC[SCN](now)}
+function frame(now){const dt=Math.max(0,Math.min(.05,(now-(frame.l||now))/1000));frame.l=now;cx.setTransform(1,0,0,1,0,0);cx.imageSmoothingEnabled=false;cx.fillStyle="#000";cx.fillRect(0,0,cv.width,cv.height);if(!started)return;if(INT){K=k3;IN[INT](now);if(IH){k3.strokeStyle="#ffd23f";k3.lineWidth=1;k3.strokeRect(IH[0]+.5,IH[1]+.5,IH[2]-1,IH[3]-1)}}if(SCN){K=k2;SCN.startsWith("cat")?SC.cat(now,+SCN[3]):SC[SCN]&&SC[SCN](now)}
 const vw=cv.width/Z,vh=cv.height/Z,b=Math.min(1,(now-t0)/3800);oy=Math.round(vh-WH);
 if(b>=1&&!dlgOn&&!INT&&!RIDE&&!TURN&&!SK.on&&!BK.on&&!KT.on){const d=(keys.arrowright||keys.d?1:0)-(keys.arrowleft||keys.a?1:0);P.v+=(d*150-P.v)*Math.min(1,dt*10);if(d)idle=0;else idle+=dt;if(idle>25)egg("still","Stillness – the city breathes around you")}else P.v=0;
 P.x=Math.max(vw/2,Math.min(WMAX-vw/2,P.x+P.v*dt));if(P.x<=vw/2&&P.v<-20&&AREA!="park")egg("edge","The Edge of the Street");
@@ -1441,9 +1441,10 @@ addEventListener("keyup",e=>keys[e.key.toLowerCase()]=0);
 addEventListener("wheel",e=>{if(started){Z=Math.max(2,Math.min(8,Z*(e.deltaY<0?1.12:1/1.12)));$("zm").value=Z}},{passive:true});
 cv.onmousemove=e=>{MX=e.clientX;MY=e.clientY;cv.style.cursor=HVn?"pointer":"default"};
 cv.onclick=e=>{if(!started||dlgOn||SB||RIDE||TURN||SK.on||BK.on||KT.on)return;if(FISH.on||CR.on||TS.on)return interact(0);const sx=e.clientX/Z,sy=e.clientY/Z,wx=sx+Math.round(camX),wy=sy-oy;if(Math.hypot(sx-MOON.x,sy-MOON.y)<10)egg("moon","The Moon Rabbit");if(wx>SIGN.x&&wx<SIGN.x+SIGN.w&&wy>SIGN.y&&wy<SIGN.y+SIGN.h){sc++;toast(sc<7?"The sign buzzes"+".".repeat(sc):"");if(sc==7){krill=1;egg("sign","The sign remembers its old name")}return}if(hit(wx,wy)){sfx("wood");interact(wx)}};
-let MX=-99,MY=-99,HVn=null;const rs=()=>{cv.width=innerWidth;cv.height=innerHeight};addEventListener("resize",rs);rs();
+let MX=-99,MY=-99,HVn=null;const rs=()=>{if(window.VRRES)return;cv.width=Math.max(1,innerWidth);cv.height=Math.max(1,innerHeight)};addEventListener("resize",rs);rs();
 $("sign").onclick=async()=>{if(started)return;audio();$("sign").classList.add("clk");try{await document.fonts.load("16px 'DotGothic16'")}catch(e){}setTimeout(()=>{gen();setTimeout(genPark,1500);started=1;t0=performance.now();$("menu").style.display="none";$("hud").style.display="block";$("snd").style.display="block";upd()},700)};
-requestAnimationFrame(frame);
+function pageLoop(){requestAnimationFrame(pageLoop);const n=performance.now();if(n-(window.XRTICK||0)>250){frame(n);if(window.VRQ)window.VRQ.splice(0).forEach(f=>f(n))}}
+requestAnimationFrame(pageLoop);
 $("snd").onclick=()=>{const a=$("ap");a.style.display=a.style.display=="block"?"none":"block";sfx("click")};["m","a","s"].forEach(k=>{const e=$("v"+k);e.value=VOL[k];e.oninput=()=>{VOL[k]=+e.value;setVol()}});$("mu").onclick=()=>{VOL.mute^=1;setVol()};setVol();
 document.querySelectorAll("#ap .tabs button").forEach(b=>b.onclick=()=>{sfx("click");document.querySelectorAll("#ap .tabs button").forEach(x=>x.classList.toggle("on",x==b));document.querySelectorAll("#ap .tb").forEach(t=>t.hidden=t.id!="t-"+b.dataset.t);if(b.dataset.t=="gp")prog();if(b.dataset.t=="sb")sbPanel()});
 const TODH={morning:8,afternoon:14,sunset:18.5,night:22},AN={vend:"Vending machine",ramen:"Taishō Ramen",bell:"Ring the shrine bell",omi:"Draw a fortune",trash:"Alley clean-up job",courier:"Parcel delivery",cats:"Feed a stray cat",fish:"Go fishing",crane:"Win at the crane game",sento:"Bathhouse soak",pachi:"Play pachinko",skip:"Skip stones at the pier",koi:"Feed the koi",bench:"Watch the sky from a park bench",train:"Ride the train",seafish:"Sea fishing at the docks"};
@@ -1573,7 +1574,7 @@ window.TOMOSHIBI_VR_API = {
     if (sign) sign.click();
     return true;
   },
-  tick(t){frame(t)}, resume(){frame.l=0;requestAnimationFrame(frame)},
+  tick(t){frame(t)},
 get park(){return !!PARKU}, get sandbox(){return !!SB},
 go(a){if(a==AREA||TURN||INT||dlgOn||SB||RIDE||SK.on||BK.on||KT.on||FISH.on||CR.on||TS.on)return;PARKSEEN=1;swapArea(a)},
 near(){if(started&&!dlgOn&&!INT&&!SB&&!RIDE&&!TURN)interact(P.x)},
@@ -1777,7 +1778,7 @@ import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.m
   // Rectangular enclosure: dark side walls, a back wall, and ceiling rails.
   box(0.10, 4.38, 10.0, sideWallMat, -4.38, 2.20, 0.0);
   box(0.10, 4.38, 10.0, sideWallMat, 4.38, 2.20, 0.0);
-  box(8.85, 4.38, 0.14, darkWall, 0, 2.20, 5.02);
+  const backWall = box(8.85, 4.38, 0.14, darkWall, 0, 2.20, 5.02);
   box(8.85, 0.12, 10.0, basic(0x100d20), 0, 4.45, 0.0);
   // Rectangular outline rails make the space feel like a deliberately framed box.
   for (const x of [-4.34, 4.34]) {
@@ -1806,111 +1807,35 @@ import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.m
     }
   }
 
-  // Pixel-art panorama canvas for the amusement park behind the player.
-  const parkCanvas = document.createElement("canvas");
-  parkCanvas.width = 640;
-  parkCanvas.height = 256;
-  const parkCtx = parkCanvas.getContext("2d");
-  const parkGrad = parkCtx.createLinearGradient(0, 0, 0, 256);
-  parkGrad.addColorStop(0, "#11102e");
-  parkGrad.addColorStop(0.58, "#302044");
-  parkGrad.addColorStop(1, "#130d24");
-  parkCtx.fillStyle = parkGrad;
-  parkCtx.fillRect(0, 0, 640, 256);
-  for (let i = 0; i < 100; i++) {
-    const x = (i * 79) % 640;
-    const y = (i * 43) % 150;
-    parkCtx.fillStyle = i % 3 ? "#b8a8da" : "#ffb6df";
-    parkCtx.fillRect(x, y, i % 7 === 0 ? 2 : 1, 1);
-  }
-  // Distant silhouettes and colorful ride shapes.
-  parkCtx.fillStyle = "#211632";
-  for (let x = 0; x < 640; x += 19) {
-    const h = 35 + ((x * 13) % 61);
-    parkCtx.fillRect(x, 177 - h, 15, h + 40);
-  }
-  parkCtx.fillStyle = "#2d1b38";
-  parkCtx.fillRect(0, 194, 640, 62);
-  for (let x = 0; x < 640; x += 13) {
-    parkCtx.fillStyle = x % 2 ? "#ff4fb8" : "#2ef2ff";
-    parkCtx.fillRect(x, 195 + (x % 3), 5, 2);
-  }
-  const parkTexture = new THREE.CanvasTexture(parkCanvas);
-  parkTexture.colorSpace = THREE.SRGBColorSpace;
-  parkTexture.minFilter = THREE.NearestFilter;
-  parkTexture.magFilter = THREE.NearestFilter;
-  parkTexture.generateMipmaps = false;
-  const rear = plane(8.70, 3.48, new THREE.MeshBasicMaterial({ map: parkTexture, side: THREE.DoubleSide }), 0, 1.98, 4.91);
-  rear.rotation.y = Math.PI;
-  // Pixel sign on the rear-facing park wall.
-  const signCanvas = document.createElement("canvas");
-  signCanvas.width = 512; signCanvas.height = 64;
-  const signCtx = signCanvas.getContext("2d");
-  signCtx.fillStyle = "#10091c"; signCtx.fillRect(0, 0, 512, 64);
-  signCtx.strokeStyle = "#ff4fb8"; signCtx.lineWidth = 4; signCtx.strokeRect(3, 3, 506, 58);
-  signCtx.fillStyle = "#fff0fa"; signCtx.font = "bold 28px monospace"; signCtx.textAlign = "center";
-  signCtx.fillText("TOMOSHIBI  PARK", 256, 40);
-  const signTexture = new THREE.CanvasTexture(signCanvas);
-  signTexture.colorSpace = THREE.SRGBColorSpace;
-  signTexture.minFilter = THREE.NearestFilter; signTexture.magFilter = THREE.NearestFilter;
-  const parkSign = plane(3.0, 0.38, new THREE.MeshBasicMaterial({ map: signTexture, transparent: true, side: THREE.DoubleSide }), 0, 3.38, 4.78);
-  parkSign.rotation.y = Math.PI;
+  // Behind the player: a locked screen until unlocked, then a real 3D park.
+const lockGroup=new THREE.Group();lockGroup.position.set(0,2.15,3.9);lockGroup.rotation.y=Math.PI;scene.add(lockGroup);
+{const c=document.createElement("canvas");c.width=1024;c.height=576;const x=c.getContext("2d");x.fillStyle="#120a1e";x.fillRect(0,0,1024,576);x.textAlign="center";x.fillStyle="#ffd6f0";x.font="bold 68px monospace";x.fillText("THEME PARK — LOCKED",512,280);x.fillStyle="#7ff6ff";x.font="32px monospace";x.fillText("Unlock it to open the park",512,360);
+ const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;
+ plane(7.69,4.47,basic(0x0d0918),0,0,-0.03,lockGroup);plane(7.35,4.13,new THREE.MeshBasicMaterial({map:t}),0,0,0,lockGroup);
+ for(const s of[-1,1]){box(7.77,0.065,0.08,s>0?neonPink:neonBlue,0,s*2.27,0,lockGroup);box(0.065,4.55,0.08,s<0?neonPink:neonBlue,s*3.87,0,0,lockGroup)}}
+const parkGroup=new THREE.Group();parkGroup.visible=false;scene.add(parkGroup);
+const COL=[0xff4fb8,0x2ef2ff,0xffd23f,0x59ff88].map(c=>basic(c));
+const mesh=(g,m,x,y,z,p=parkGroup)=>{const o=new THREE.Mesh(g,m);o.position.set(x,y,z);p.add(o);return o};
+plane(16,9,basic(0x241a36),0,0.01,9.5,parkGroup).rotation.x=-Math.PI/2;
+for(let i=0;i<12;i++)box(1.1,0.02,0.45,basic(i%2?0x6a4a7a:0x4a3560),0,0.03,5.3+i*0.65,parkGroup);
+const wheel=new THREE.Group();wheel.position.set(-5.2,3.1,9.5);wheel.rotation.y=Math.PI/2.4;parkGroup.add(wheel);
+const spin=new THREE.Group();wheel.add(spin);mesh(new THREE.TorusGeometry(2.5,0.07,6,40),COL[0],0,0,0,spin);
+const cars=[];for(let i=0;i<10;i++){const a=i*Math.PI/5;box(2.5,0.04,0.04,COL[1],Math.cos(a)*1.25,Math.sin(a)*1.25,0,spin).rotation.z=a;cars.push(box(0.42,0.34,0.36,COL[i%4],Math.cos(a)*2.5,Math.sin(a)*2.5,0,spin))}
+for(const d of[-1,1])box(0.12,3.3,0.12,basic(0x877ca8),d*0.75,-1.55,0.2,wheel).rotation.z=d*0.45;
+const track=new THREE.CatmullRomCurve3([[4.4,1,6],[6.6,3.6,8],[5,1.6,10.5],[6.8,3,12.5],[3.5,4.6,13],[3.4,2,9]].map(p=>new THREE.Vector3(...p)),true);
+mesh(new THREE.TubeGeometry(track,120,0.07,5,true),COL[1],0,0,0);
+for(let i=0;i<14;i++){const p=track.getPointAt(i/14);box(0.07,p.y,0.07,basic(0x78668e),p.x,p.y/2,p.z,parkGroup)}
+const train=[0,1,2].map(i=>box(0.3,0.24,0.42,COL[i],0,0,0,parkGroup));
+const carousel=new THREE.Group();carousel.position.set(2.9,0,7.6);parkGroup.add(carousel);
+mesh(new THREE.CylinderGeometry(1,1,0.18,12),basic(0x7a3a6a),0,0.1,0,carousel);mesh(new THREE.ConeGeometry(1.2,0.7,12),COL[0],0,2.15,0,carousel);
+const horses=[];for(let i=0;i<6;i++){const a=i*Math.PI/3,x=Math.cos(a)*0.75,z=Math.sin(a)*0.75;box(0.03,1.7,0.03,COL[2],x,1,z,carousel);horses.push(box(0.34,0.22,0.14,COL[(i+1)%4],x,0.8,z,carousel))}
+for(let i=0;i<3;i++){const x=-2.9,z=6.4+i*1.5;box(0.8,0.7,1,basic(0x5a2a40),x,0.35,z,parkGroup);mesh(new THREE.ConeGeometry(0.85,0.45,4),COL[i],x,1.6,z).rotation.y=Math.PI/4;box(0.05,0.75,0.05,basic(0xd8c8a8),x,1.05,z,parkGroup)}
+for(const d of[-1,1]){box(0.8,3.6,0.8,basic(0x4a2a68),d*2.7,1.8,5.6,parkGroup);mesh(new THREE.ConeGeometry(0.7,1.1,4),COL[0],d*2.7,4.15,5.6).rotation.y=Math.PI/4;for(let i=0;i<3;i++)box(0.2,0.3,0.83,COL[2],d*2.7,0.9+i*0.9,5.6,parkGroup)}
+for(let i=0;i<19;i++)box(0.1,0.1,0.1,COL[i%4],-2.3+i*0.255,3.55-Math.sin(i/18*Math.PI)*0.35,5.6,parkGroup);
+function animatePark(t){const a=t*0.00025;spin.rotation.z=a;cars.forEach(c=>c.rotation.z=-a);carousel.rotation.y=t*0.0006;horses.forEach((h,i)=>h.position.y=0.8+Math.sin(t*0.004+i)*0.16);
+ train.forEach((c,i)=>{const u=(t*0.00006+i*0.022)%1;c.position.copy(track.getPointAt(u));c.position.y+=0.16;c.lookAt(c.position.clone().add(track.getTangentAt(u)))})}
 
-  // Ferris wheel built from simple pixel-friendly geometry.
-  const wheelGroup = new THREE.Group();
-  wheelGroup.position.set(-1.95, 2.12, 4.47);
-  wheelGroup.rotation.y = Math.PI;
-  scene.add(wheelGroup);
-  const wheelRing = new THREE.Mesh(new THREE.TorusGeometry(0.93, 0.035, 4, 28), basic(0xff72c7, { side: THREE.DoubleSide }));
-  wheelGroup.add(wheelRing);
-  const hub = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.16, 0.12), warmGold);
-  wheelGroup.add(hub);
-  for (let i = 0; i < 12; i++) {
-    const a = i * Math.PI / 6;
-    const dir = new THREE.Vector3(Math.cos(a), Math.sin(a), 0);
-    const spoke = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 1.82, 4), basic(i % 2 ? 0x8d83bd : 0x59e9f4));
-    spoke.position.set(dir.x * 0.46, dir.y * 0.46, 0);
-    spoke.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
-    wheelGroup.add(spoke);
-    const gondola = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.16, 0.13), basic([0xffd23f, 0x2ef2ff, 0xff4fb8, 0x59ff88][i % 4]));
-    gondola.position.set(Math.cos(a) * 0.94, Math.sin(a) * 0.94, 0.015);
-    wheelGroup.add(gondola);
-  }
-  for (const sx of [-0.34, 0.34]) {
-    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.045, 1.30, 0.06), basic(0x877ca8));
-    leg.position.set(sx, -0.90, 0);
-    leg.rotation.z = sx < 0 ? -0.30 : 0.30;
-    wheelGroup.add(leg);
-  }
-
-  // Roller coaster track: stepped, angular sections to retain the pixel-art flavor.
-  const coasterPoints = [
-    new THREE.Vector3(-0.30, 1.15, 4.56), new THREE.Vector3(0.38, 2.72, 4.56),
-    new THREE.Vector3(1.28, 2.86, 4.56), new THREE.Vector3(2.02, 1.38, 4.56),
-    new THREE.Vector3(2.75, 1.80, 4.56), new THREE.Vector3(3.48, 1.30, 4.56)
-  ];
-  const coasterCurve = new THREE.CatmullRomCurve3(coasterPoints);
-  scene.add(new THREE.Mesh(new THREE.TubeGeometry(coasterCurve, 52, 0.035, 4, false), basic(0x2ef2ff)));
-  const railPoints = coasterPoints.map(p => new THREE.Vector3(p.x, p.y - 0.10, p.z + 0.035));
-  scene.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(railPoints), 52, 0.022, 4, false), basic(0xff4fb8)));
-  for (let i = 0; i < 10; i++) {
-    const x = -0.2 + i * 0.39;
-    const y = 1.02 + Math.max(0, Math.sin(i * 0.52)) * 1.35;
-    box(0.045, y, 0.045, basic(0x78668e), x, y / 2 + 0.12, 4.60);
-  }
-
-  // Entrance kiosk and small ride lights on the far side.
-  box(1.45, 1.30, 0.34, basic(0x29162e), 3.30, 0.78, 4.55);
-  box(1.62, 0.15, 0.43, basic(0xff4fb8), 3.30, 1.48, 4.50);
-  box(1.30, 0.08, 0.45, basic(0xffd23f), 3.30, 1.38, 4.48);
-  for (let i = 0; i < 7; i++) box(0.13, 0.25, 0.08, basic(i % 2 ? 0x2ef2ff : 0xffd23f), 2.75 + i * 0.18, 1.10, 4.31);
-  for (let i = 0; i < 24; i++) {
-    const x = -4.0 + i * 0.34;
-    const y = 0.34 + ((i * 7) % 5) * 0.09;
-    box(0.065, 0.065, 0.04, basic(i % 3 ? 0xff4fb8 : 0x2ef2ff), x, y, 4.75);
-  }
-
-  // Controller-activatable start card. This is a true 3D target, not a DOM button,
+// Controller-activatable start card. This is a true 3D target, not a DOM button,
   // so it remains visible and clickable after the browser enters immersive VR.
   const startGroup = new THREE.Group();
   scene.add(startGroup);
@@ -1983,11 +1908,11 @@ import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.m
   }
 
   const W=1280,H=720,$=id=>document.getElementById(id);
-const mkScreen=()=>{const c=document.createElement("canvas");c.width=W;c.height=H;const x=c.getContext("2d");x.imageSmoothingEnabled=false;
+const mkScreen=()=>{const c=document.createElement("canvas");c.width=W;c.height=H;const x=c.getContext("2d",{willReadFrequently:true});x.imageSmoothingEnabled=false;
   const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.magFilter=THREE.NearestFilter;t.minFilter=THREE.LinearFilter;t.generateMipmaps=false;return{c,x,t}};
 const front=mkScreen(),back=mkScreen();screenMaterial.map=front.t;screenMaterial.side=THREE.FrontSide;
 const frontMesh=plane(screenWidth,screenHeight,screenMaterial,0,screenY,screenZ+0.005);
-const rearGroup=new THREE.Group();rearGroup.position.set(0,screenY,3.9);rearGroup.rotation.y=Math.PI;rearGroup.visible=false;scene.add(rearGroup);
+const rearGroup=new THREE.Group();rearGroup.position.set(0,screenY,13);rearGroup.rotation.y=Math.PI;rearGroup.visible=false;scene.add(rearGroup);
 plane(screenWidth+0.3,screenHeight+0.3,basic(0xff4fb8),0,0,-0.02,rearGroup);
 const rearMesh=plane(screenWidth,screenHeight,new THREE.MeshBasicMaterial({map:back.t}),0,0,0,rearGroup);
 for(const[s,t]of[[front,"TOMOSHIBI"],[back,"TURN AROUND TO PLAY THE PARK"]]){s.x.fillStyle="#120a1e";s.x.fillRect(0,0,W,H);s.x.fillStyle="#ffd6f0";s.x.font="48px monospace";s.x.textAlign="center";s.x.fillText(t,640,360)}
@@ -2037,32 +1962,46 @@ function press(){if(!game.started){game.startGame();return}if(!aim)return;
 function release(){if(!held||!aim){if(held)send(held,"pointerup",0,0);held=null;return}const[el,x,y]=target(aim);send(el,"pointerup",x,y);if(el===held)send(el,"click",x,y);held=null}
 
 const ray=new THREE.Raycaster(),pads=[],keysDown={};
+const rig=new THREE.Group();scene.add(rig);rig.add(camera);
+const move={x:0,z:0},pressed={},fwd=new THREE.Vector3(),pos=new THREE.Vector3(),UP=new THREE.Vector3(0,1,0);let snapped=false,last=0;
+const head=()=>renderer.xr.isPresenting?renderer.xr.getCamera():camera;
+function turn(a){pos.setFromMatrixPosition(head().matrixWorld).sub(rig.position);const dx=pos.x,dz=pos.z;pos.applyAxisAngle(UP,a);rig.position.x+=dx-pos.x;rig.position.z+=dz-pos.z;rig.rotation.y+=a}
+function walk(dt){const vr=renderer.xr.isPresenting;
+  const mx=vr?move.x:(pressed.d?1:0)-(pressed.a?1:0),mz=vr?move.z:(pressed.w?1:0)-(pressed.s?1:0);
+  if(!vr)yaw+=((pressed.q?1:0)-(pressed.e?1:0))*dt*1.8;
+  head().getWorldDirection(fwd);fwd.y=0;fwd.normalize();
+  rig.position.x+=(fwd.x*mz-fwd.z*mx)*2.4*dt;rig.position.z+=(fwd.z*mz+fwd.x*mx)*2.4*dt;
+  rig.updateMatrixWorld(true);pos.setFromMatrixPosition(head().matrixWorld);
+  const z=Math.max(-3.5,Math.min(game.park?12:3.4,pos.z)),lim=z>5.2?6:3.9,x=Math.max(-lim,Math.min(lim,pos.x));
+  rig.position.x+=x-pos.x;rig.position.z+=z-pos.z}
+window.addEventListener("keydown",e=>{const k=e.key.toLowerCase();if(previewing&&"wasdqe".includes(k)&&k.length===1){pressed[k]=true;e.stopImmediatePropagation()}},true);
+window.addEventListener("keyup",e=>pressed[e.key.toLowerCase()]=false,true);
 for(const i of[0,1]){const c=renderer.xr.getController(i);
   const line=new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(),new THREE.Vector3(0,0,-5)]),new THREE.LineBasicMaterial({color:i?0x2ef2ff:0xff4fb8}));c.add(line);
   c.addEventListener("connected",e=>c.userData.src=e.data);c.addEventListener("disconnected",()=>c.userData.src=null);
   c.addEventListener("selectstart",()=>{activeHand=c;updateAim();press()});c.addEventListener("selectend",()=>{if(activeHand===c)release()});
-  scene.add(c);pads.push(c)}
+  rig.add(c);pads.push(c)}
 let activeHand=pads[1];
 function live(){return game.area==="park"?back:front}
 function updateAim(){aim=null;if(!renderer.xr.isPresenting)return;activeHand.updateMatrixWorld();ray.setFromXRController(activeHand);
   const s=live(),hit=ray.intersectObject(s===back?rearMesh:frontMesh,false)[0];
   if(hit)aim={screen:s,x:hit.uv.x*W,y:(1-hit.uv.y)*H}}
 function hold(k,on){if(!!keysDown[k]!==on){keysDown[k]=on;key(k,on)}}
-function input(){let ax=0,ay=0;
+function input(){let scroll=0;move.x=move.z=0;
   for(const c of pads){const src=c.userData.src,g=src?.gamepad;if(!g)continue;
-    const left=src.handedness==="left",sx=g.axes[2]||0,sy=g.axes[3]||0;
-    if(left)ax=sx;else{ay=sy;if(Math.abs(sx)>.6&&Math.abs(ax)<.3)ax=sx}
-    const prev=c.userData.prev||[],now=g.buttons.map(b=>b.pressed);c.userData.prev=now;
-    const hit=n=>now[n]&&!prev[n];
-    if(hit(1))menu=!menu;
-    if(hit(4)&&!menu)game.near()
-    if(hit(5)){if(menu)menu=false;else key("Escape")}}
-  hold("a",ax<-.4&&!menu);hold("d",ax>.4&&!menu);hold("w",ay<-.6&&!menu);hold("s",ay>.6&&!menu);
-  if(Math.abs(ay)>.5&&!menu)zoom(-ay*.15)}
+    const left=src.handedness==="left",sx=g.axes[2]||0,sy=g.axes[3]||0,dead=v=>Math.abs(v)>.18?v:0;
+    const prev=c.userData.prev||[],now=g.buttons.map(b=>b.pressed);c.userData.prev=now;const hit=n=>now[n]&&!prev[n];
+    if(left){if(now[1])scroll=sx;else{move.x=dead(sx);move.z=-dead(sy)}}
+    else if(Math.abs(sx)>.7){if(!snapped){turn(sx>0?-Math.PI/6:Math.PI/6);snapped=true}}else if(Math.abs(sx)<.4)snapped=false;
+    if(hit(4)&&!menu)game.near();
+    if(hit(5)){if(left)menu=!menu;else if(menu)menu=false;else key("Escape")}}
+  if(menu)move.x=move.z=0;
+  hold("a",scroll<-.4);hold("d",scroll>.4)}
 
 const look=new THREE.Vector3();
 function update(time){
-  if(game.park&&!rearGroup.visible){rearGroup.visible=true;popped=time}
+  const open=game.park;if(open&&!rearGroup.visible)popped=time;
+  rearGroup.visible=parkGroup.visible=open;lockGroup.visible=backWall.visible=!open;if(open)animatePark(time);
   if(rearGroup.visible){const k=Math.min(1,(time-popped)/700);rearGroup.scale.setScalar(Math.max(.01,1+2.7*(k-1)**3+1.7*(k-1)**2))}
   if(game.started&&rearGroup.visible&&!held){(renderer.xr.isPresenting?renderer.xr.getCamera():camera).getWorldDirection(look);
     if(look.z>.5)game.go("park");else if(look.z<-.5)game.go("city")}
@@ -2073,32 +2012,37 @@ function update(time){
   if(game.started)compose(live())}
 
 let queue=[],previewing=false,drag=null,yaw=0,pitch=0;
+function safe(fn){try{fn()}catch(e){console.error(e);status.textContent="Error: "+e.message;const x=live().x;x.fillStyle="#400";x.fillRect(0,0,W,60);x.fillStyle="#fff";x.font="22px monospace";x.textAlign="left";x.fillText("Error: "+e.message,12,36);live().t.needsUpdate=true}}
 function animate(time){
-  if(renderer.xr.isPresenting){input();const q=queue;queue=[];const now=performance.now();game.tick(now);q.forEach(f=>f(now))}
-  else if(previewing){camera.rotation.set(pitch,yaw,0,"YXZ")}
-  update(time);
-  if(time-lastWater>110){paintWater(time);lastWater=time}
-  wheelGroup.rotation.z=time*.00006;
+  const dt=Math.max(0,Math.min(.05,(time-last)/1000));last=time;
+  if(renderer.xr.isPresenting){const now=performance.now();window.XRTICK=now;safe(input);safe(()=>game.tick(now));safe(()=>queue.splice(0).forEach(f=>f(now)))}
+  else camera.rotation.set(pitch,yaw,0,"YXZ");
+  safe(()=>walk(dt));safe(()=>update(time));
+  if(time-lastWater>110){safe(()=>paintWater(time));lastWater=time}
   renderer.render(scene,camera)}
 function setPreview(on){previewing=on;renderer.domElement.style.display=on?"block":"none";exitButton.style.display=on?"block":"none";previewButton.style.display=on?"none":"block";enterButton.style.display=on?"none":"block";
-  camera.position.set(0,on?1.6:0,0);renderer.setAnimationLoop(on?animate:null)}
-previewButton.onclick=()=>setPreview(true);exitButton.onclick=()=>setPreview(false);
+  camera.position.set(0,on?1.6:0,0);rig.position.set(0,0,0);rig.rotation.y=0;yaw=pitch=0;renderer.setAnimationLoop(on?animate:null)}
+previewButton.onclick=()=>{setPreview(true);status.textContent="WASD: walk · Q/E or drag: look · Arrows: scroll the city"};
+exitButton.onclick=()=>{const v=renderer.xr.getSession();if(v)v.end();else setPreview(false)};
 const el=renderer.domElement;el.style.display="none";
 el.onpointerdown=e=>drag=[e.clientX,e.clientY];window.addEventListener("pointerup",e=>{if(e.target===el)drag=null});
 el.onpointermove=e=>{if(!drag)return;yaw+=(e.clientX-drag[0])*.004;pitch=Math.max(-1,Math.min(1,pitch+(e.clientY-drag[1])*.004));drag=[e.clientX,e.clientY]};
+el.addEventListener("wheel",e=>{e.preventDefault();e.stopPropagation()},{passive:false});
 window.addEventListener("resize",()=>{if(renderer.xr.isPresenting)return;renderer.setSize(innerWidth,innerHeight);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()});
 
 enterButton.onclick=async()=>{
   if(!navigator.xr){status.textContent="This browser has no WebXR";return}
   try{if(previewing)setPreview(false);
     const session=await navigator.xr.requestSession("immersive-vr",{optionalFeatures:["local-floor","bounded-floor","hand-tracking"]});
-    window.VRDRIVE=true;window.VRRAF=f=>(queue.push(f),0);game.setVRResolution(W,H);camera.position.set(0,0,0);
-    session.addEventListener("end",()=>{window.VRDRIVE=false;window.VRRAF=null;renderer.setAnimationLoop(null);el.style.display="none";tools.style.display="flex";
-      for(const k in keysDown)hold(k,false);menu=false;held=null;aim=null;queue.forEach(f=>requestAnimationFrame(f));queue=[];game.restoreResolution();game.resume()},{once:true});
-    await renderer.xr.setSession(session);tools.style.display="none";el.style.display="block";renderer.setAnimationLoop(animate);
-  }catch(err){console.error(err);status.textContent="Could not start VR: "+err.message}};
+    window.VRQ=queue;window.VRRAF=f=>(queue.push(f),0);window.VRRES=true;game.setVRResolution(W,H);camera.position.set(0,0,0);rig.position.set(0,0,0);rig.rotation.y=0;
+    const letGo=()=>{for(const k in keysDown)hold(k,false);for(const k in pressed)pressed[k]=false;move.x=move.z=0;held=null;aim=null;window.dispatchEvent(new PointerEvent("pointerup"))};
+    session.addEventListener("visibilitychange",()=>{letGo();status.textContent=session.visibilityState==="visible"?"In VR":"VR paused: put the headset back on or close the system menu"});
+    session.addEventListener("end",()=>{renderer.setAnimationLoop(null);letGo();menu=false;window.XRTICK=0;window.VRRAF=null;window.VRRES=false;
+      queue.splice(0).forEach(f=>requestAnimationFrame(f));rig.position.set(0,0,0);rig.rotation.y=0;exitButton.style.display="none";enterButton.style.display=previewButton.style.display="block";game.restoreResolution()},{once:true});
+    await renderer.xr.setSession(session);enterButton.style.display=previewButton.style.display="none";exitButton.style.display="block";exitButton.textContent="EXIT VR";status.textContent="In VR";renderer.setAnimationLoop(animate);
+  }catch(err){console.error(err);window.VRRES=false;window.VRRAF=null;game.restoreResolution();status.textContent="Could not start VR: "+err.message}};
 tools.style.display="flex";previewButton.style.display="block";
-status.textContent="Trigger: click · Left stick: move · Right stick: zoom · Grip: menu · A: use · B: back";
+status.textContent="Trigger: click · Left stick: walk · Right stick: turn · Hold left grip + stick: scroll city · Y: menu · A: use · B: back";
 })();
 </script>
 
