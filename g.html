@@ -1578,6 +1578,8 @@ window.TOMOSHIBI_VR_API = {
 get park(){return !!PARKU}, get sandbox(){return !!SB},
 go(a){if(a==AREA||TURN||INT||dlgOn||SB||RIDE||SK.on||BK.on||KT.on||FISH.on||CR.on||TS.on)return;PARKSEEN=1;swapArea(a)},
 near(){if(started&&!dlgOn&&!INT&&!SB&&!RIDE&&!TURN)interact(P.x)},
+zoomBy(f){if(started){Z=Math.max(2,Math.min(8,Z*f));$("zm").value=Z}},
+get zoomLevel(){return Z},
 toggleSandbox(){if(SB)sbOff();else if(SBU)sbOn();else toast("Unlock Sandbox first")},
 setVRResolution(w, h) { cv.width = w; cv.height = h; },
   restoreResolution() { window.dispatchEvent(new Event("resize")); }
@@ -1935,6 +1937,17 @@ function menuItems(){const c=id=>()=>$(id).click(),items=[["Close menu",()=>menu
   ["Exit VR",()=>renderer.xr.getSession()?.end()]];
   if(game.sandbox){items.push(["Spawn: "+$("spn").value,()=>cycle("spn")]);document.querySelectorAll("#sbbar [data-tl]").forEach(b=>items.push([(b.classList.contains("on")?"> ":"")+b.textContent,()=>{b.click();menu=false}]))}
   return items}
+// In a headset the tips should name controller buttons, not mouse/keyboard ones.
+function vrWords(t){if(!renderer.xr.isPresenting)return t.replace(/click/gi,"trigger").replace(/press L three times to go back/i,"turn around to go back");
+  return t.replace(/A\/D or \u2190\/\u2192 to glide|A\/D to glide|A\/D to move/g,"X / A to slide").replace(/wheel to zoom/g,"left stick to zoom")
+   .replace(/click rides and stalls/i,"trigger rides and stalls").replace(/click on things/i,"trigger on things").replace(/click/gi,"trigger")
+   .replace(/press L three times to go back/i,"turn around to go back").replace(/\bEsc\b/g,"B")}
+// Sandbox tool bar drawn on the VR screen (the HTML bar is not visible inside the headset). Each button presses the real DOM button.
+function sbToolbar(x){const Y=598,H=52;let bx=131;
+  document.querySelectorAll("#sbbar [data-tl]").forEach(b=>{const on=b.classList.contains("on"),X=bx;btn(x,b.textContent,X,Y,130,H,()=>b.click());
+    if(on){x.strokeStyle="#ffd23f";x.lineWidth=6;x.strokeRect(X,Y,130,H)}bx+=138});
+  btn(x,"Item: "+$("spn").value,bx,Y,190,H,()=>cycle("spn"));bx+=198;
+  btn(x,"Exit",bx,Y,130,H,()=>$("sbx").click())}
 function compose(s){const x=s.x,mini=window.TOMO_MINI;zones=[];x.imageSmoothingEnabled=false;x.fillStyle="#000";x.fillRect(0,0,W,H);
   x.drawImage(game.canvas,0,0,W,H);
   for(const id of["ic","sc"])if(shown(id)){const e=$(id),k=Math.max(W/e.width,H/e.height);x.drawImage(e,(W-e.width*k)/2,(H-e.height*k)/2,e.width*k,e.height*k)}
@@ -1943,7 +1956,8 @@ function compose(s){const x=s.x,mini=window.TOMO_MINI;zones=[];x.imageSmoothingE
   else{const hud=$("hud").innerText.trim();if(hud){x.font="22px monospace";x.textAlign="left";x.textBaseline="top";x.fillStyle="#ffe3a3";hud.split("\n").forEach((l,i)=>x.fillText(l,20,18+i*28))}
     const t=$("toast");if(t.style.opacity==="1")text(x,t.textContent.replace(/Press L three times[^!]*!/,"Turn around to play!"),120,"#ffe3a3",30);
     if(shown("dlg")){const d=$("dlg");let y=text(x,d.querySelector("p")?.textContent||"",430);d.querySelectorAll("button").forEach((b,i)=>btn(x,b.textContent,240,y+i*54,800,46,()=>b.click()))}
-    else if($("tip").textContent)text(x,$("tip").textContent.replace(/click/gi,"trigger").replace(/press L three times to go back/i,"turn around to go back"),680,"#ffd6f0",20);
+    else if($("tip").textContent)text(x,vrWords($("tip").textContent),680,"#ffd6f0",20);
+    if(game.sandbox&&!shown("dlg"))sbToolbar(x);
     if(shown("ic")&&!shown("dlg"))btn(x,"Back",1120,20,140,50,()=>key("Escape"));
     btn(x,"MENU",1120,80,140,50,()=>menu=true)}
   if(menu){zones=[];x.fillStyle="#0a0614f2";x.fillRect(0,0,W,H);menuItems().forEach(([l,f],i)=>btn(x,l,i%2?660:120,30+(i>>1)*72,500,60,f))}
@@ -1987,16 +2001,22 @@ function updateAim(){aim=null;if(!renderer.xr.isPresenting)return;activeHand.upd
   const s=live(),hit=ray.intersectObject(s===back?rearMesh:frontMesh,false)[0];
   if(hit)aim={screen:s,x:hit.uv.x*W,y:(1-hit.uv.y)*H}}
 function hold(k,on){if(!!keysDown[k]!==on){keysDown[k]=on;key(k,on)}}
-function input(){let scroll=0;move.x=move.z=0;
+let frameDt=.016;
+// Quest mapping: left stick = zoom, right stick = walk the 3D room (hold right grip + stick = snap turn),
+// X = slide city left, A = slide city right, stick click = use/interact, Y = menu, B = back/exit.
+function input(){let zoomAxis=0,slideL=false,slideR=false;move.x=move.z=0;
   for(const c of pads){const src=c.userData.src,g=src?.gamepad;if(!g)continue;
     const left=src.handedness==="left",sx=g.axes[2]||0,sy=g.axes[3]||0,dead=v=>Math.abs(v)>.18?v:0;
     const prev=c.userData.prev||[],now=g.buttons.map(b=>b.pressed);c.userData.prev=now;const hit=n=>now[n]&&!prev[n];
-    if(left){if(now[1])scroll=sx;else{move.x=dead(sx);move.z=-dead(sy)}}
-    else if(Math.abs(sx)>.7){if(!snapped){turn(sx>0?-Math.PI/6:Math.PI/6);snapped=true}}else if(Math.abs(sx)<.4)snapped=false;
-    if(hit(4)&&!menu)game.near();
+    if(left){zoomAxis=-dead(sy);slideL=!!now[4]}
+    else{slideR=!!now[4];
+      if(now[1]){if(Math.abs(sx)>.7){if(!snapped){turn(sx>0?-Math.PI/6:Math.PI/6);snapped=true}}else if(Math.abs(sx)<.4)snapped=false}
+      else{snapped=false;move.x=dead(sx);move.z=-dead(sy)}}
+    if(hit(3)&&!menu)game.near();
     if(hit(5)){if(left)menu=!menu;else if(menu)menu=false;else key("Escape")}}
-  if(menu)move.x=move.z=0;
-  hold("a",scroll<-.4);hold("d",scroll>.4)}
+  if(menu){move.x=move.z=0;zoomAxis=0;slideL=slideR=false}
+  if(zoomAxis&&game.started)game.zoomBy(Math.exp(zoomAxis*frameDt*1.6));
+  hold("a",slideL);hold("d",slideR)}
 
 const look=new THREE.Vector3();
 function update(time){
@@ -2034,14 +2054,14 @@ function poseHands(){const vr=renderer.xr.isPresenting;deskHands.forEach(h=>h.vi
 function safe(fn){try{fn()}catch(e){console.error(e);status.textContent="Error: "+e.message;const x=live().x;x.fillStyle="#400";x.fillRect(0,0,W,60);x.fillStyle="#fff";x.font="22px monospace";x.textAlign="left";x.fillText("Error: "+e.message,12,36);live().t.needsUpdate=true}}
 function animate(time){
   const dt=Math.max(0,Math.min(.05,(time-last)/1000));last=time;
-  if(renderer.xr.isPresenting){const now=performance.now();window.XRTICK=now;safe(input);safe(()=>game.tick(now));safe(()=>queue.splice(0).forEach(f=>f(now)))}
+  if(renderer.xr.isPresenting){const now=performance.now();window.XRTICK=now;frameDt=dt;safe(input);safe(()=>game.tick(now));safe(()=>queue.splice(0).forEach(f=>f(now)))}
   else camera.rotation.set(pitch,yaw,0,"YXZ");
   safe(()=>walk(dt));safe(()=>update(time));safe(poseHands);
   if(time-lastWater>110){safe(()=>paintWater(time));lastWater=time}
   renderer.render(scene,camera)}
 function setPreview(on){previewing=on;renderer.domElement.style.display=on?"block":"none";exitButton.style.display=on?"block":"none";previewButton.style.display=on?"none":"block";enterButton.style.display=on?"none":"block";
   camera.position.set(0,on?1.6:0,0);rig.position.set(0,0,0);rig.rotation.y=0;yaw=pitch=0;renderer.setAnimationLoop(on?animate:null)}
-previewButton.onclick=()=>{setPreview(true);status.textContent="A/D: scroll the city · Wheel: zoom · W/S: walk · Q/E or drag: look"};
+previewButton.onclick=()=>{setPreview(true);status.textContent="A/D: slide the city · Mouse wheel: zoom · W/S: walk · Q/E or drag: look"};
 exitButton.onclick=()=>{const v=renderer.xr.getSession();if(v)v.end();else setPreview(false)};
 const el=renderer.domElement;el.style.display="none";
 el.onpointerdown=e=>drag=[e.clientX,e.clientY];window.addEventListener("pointerup",e=>{if(e.target===el)drag=null});
@@ -2060,7 +2080,7 @@ enterButton.onclick=async()=>{
     await renderer.xr.setSession(session);enterButton.style.display=previewButton.style.display="none";exitButton.style.display="block";exitButton.textContent="EXIT VR";status.textContent="In VR";renderer.setAnimationLoop(animate);
   }catch(err){console.error(err);window.VRRES=false;window.VRRAF=null;game.restoreResolution();status.textContent="Could not start VR: "+err.message}};
 tools.style.display="flex";previewButton.style.display="block";
-status.textContent="Trigger: click · Left stick: walk · Right stick: turn · Hold left grip + stick: scroll city · Y: menu · A: use · B: back";
+status.textContent="Trigger: click · X / A: slide city · Left stick: zoom · Right stick: walk (hold right grip: turn) · Stick click: use · Y: menu · B: back";
 })();
 </script>
 
