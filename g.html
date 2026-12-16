@@ -1414,7 +1414,7 @@ if(RV<PW){const G=cx.createLinearGradient(RV-90,0,RV+30,0);G.addColorStop(0,"rgb
 for(const[x,y,c,s]of LAMPS){if(x>RV||x<cr-8||x>cr+vw+8)continue;const tw=(((now/300+x)|0)%11?1:.4)*(.25+.75*DK);cx.globalAlpha=tw;q(x-1,y-1,c,3,3);cx.globalAlpha=.18*tw;q(x-s,y-s,c,s*2+1,s*2+1);cx.globalAlpha=1}
 cx.setTransform(Z,0,0,Z,0,0);rainFx(vw,vh);godRays(now,vw,vh,cr);if(TS.on){const m=vw/2;q(m-32,8,"#120a1e",64,10);q(m-7,9,"#2a7a3a",14,8);q(Math.round(m+Math.sin(now/350)*28)-1,8,"#ff4fb8",2,10)}
 const HV2=hit(MX/Z+cr,MY/Z-oy);$("tip").textContent=dlgOn?"":ACTH()?ACTH():TS.on?"Click to throw the ring":SB?"SANDBOX · tool: "+TOOL+" · A/D to move · Esc exits":RIDE||TURN?"":HV2?"Click — "+HV2.n:"A/D to glide · wheel to zoom · click rides and stalls · press L three times to go back"}
-function frame(now){requestAnimationFrame(frame);const dt=Math.min(.05,(now-(frame.l||now))/1000);frame.l=now;cx.setTransform(1,0,0,1,0,0);cx.imageSmoothingEnabled=false;cx.fillStyle="#000";cx.fillRect(0,0,cv.width,cv.height);if(!started)return;if(INT){K=k3;IN[INT](now);if(IH){k3.strokeStyle="#ffd23f";k3.lineWidth=1;k3.strokeRect(IH[0]+.5,IH[1]+.5,IH[2]-1,IH[3]-1)}}if(SCN){K=k2;SCN.startsWith("cat")?SC.cat(now,+SCN[3]):SC[SCN]&&SC[SCN](now)}
+function frame(now){if(!window.VRDRIVE)requestAnimationFrame(frame);const dt=Math.min(.05,(now-(frame.l||now))/1000);frame.l=now;cx.setTransform(1,0,0,1,0,0);cx.imageSmoothingEnabled=false;cx.fillStyle="#000";cx.fillRect(0,0,cv.width,cv.height);if(!started)return;if(INT){K=k3;IN[INT](now);if(IH){k3.strokeStyle="#ffd23f";k3.lineWidth=1;k3.strokeRect(IH[0]+.5,IH[1]+.5,IH[2]-1,IH[3]-1)}}if(SCN){K=k2;SCN.startsWith("cat")?SC.cat(now,+SCN[3]):SC[SCN]&&SC[SCN](now)}
 const vw=cv.width/Z,vh=cv.height/Z,b=Math.min(1,(now-t0)/3800);oy=Math.round(vh-WH);
 if(b>=1&&!dlgOn&&!INT&&!RIDE&&!TURN&&!SK.on&&!BK.on&&!KT.on){const d=(keys.arrowright||keys.d?1:0)-(keys.arrowleft||keys.a?1:0);P.v+=(d*150-P.v)*Math.min(1,dt*10);if(d)idle=0;else idle+=dt;if(idle>25)egg("still","Stillness – the city breathes around you")}else P.v=0;
 P.x=Math.max(vw/2,Math.min(WMAX-vw/2,P.x+P.v*dt));if(P.x<=vw/2&&P.v<-20&&AREA!="park")egg("edge","The Edge of the Street");
@@ -1573,7 +1573,12 @@ window.TOMOSHIBI_VR_API = {
     if (sign) sign.click();
     return true;
   },
-  setVRResolution(w, h) { cv.width = w; cv.height = h; },
+  tick(t){frame(t)}, resume(){frame.l=0;requestAnimationFrame(frame)},
+get park(){return !!PARKU}, get sandbox(){return !!SB},
+go(a){if(a==AREA||TURN||INT||dlgOn||SB||RIDE||SK.on||BK.on||KT.on||FISH.on||CR.on||TS.on)return;PARKSEEN=1;swapArea(a)},
+near(){if(started&&!dlgOn&&!INT&&!SB&&!RIDE&&!TURN)interact(P.x)},
+toggleSandbox(){if(SB)sbOff();else if(SBU)sbOn();else toast("Unlock Sandbox first")},
+setVRResolution(w, h) { cv.width = w; cv.height = h; },
   restoreResolution() { window.dispatchEvent(new Event("resize")); }
 };
 </script><script>
@@ -1581,13 +1586,13 @@ window.TOMOSHIBI_VR_API = {
 box.innerHTML='<b></b><canvas width="240" height="160" style="position:static;transform:none;flex:none;height:auto;width:min(94vw,720px,95vh);image-rendering:pixelated;border:2px solid #ff4fb8"></canvas><span></span><button style="font:inherit;padding:4px 16px">Leave (Esc)</button>';document.body.appendChild(box);
 const [title,c,info,btn]=box.children,g=c.getContext("2d"),K={},M={x:120,y:80,down:0};let G=null,raf=0,last=0;
 const R=(x,y,col,w,h)=>{g.fillStyle=col;g.fillRect(x|0,y|0,w,h)},T=(s,x,y,col="#fff")=>{g.fillStyle=col;g.font="12px VT323,monospace";g.textAlign="center";g.fillText(s,x,y)},rnd=Math.random;
-const close_=()=>{G=null;box.style.display="none";cancelAnimationFrame(raf)};btn.onclick=close_;
+window.TOMO_MINI={box,c,title,info};const close_=()=>{G=null;box.style.display="none";cancelAnimationFrame(raf)};btn.onclick=close_;
 const win=(n,msg)=>{if(G.over)return;G.over=msg+(n?"  +¥"+n:"");if(n){yen+=n;upd();save();sfx("egg")}};
 addEventListener("keydown",e=>{if(!G)return;e.preventDefault();e.stopImmediatePropagation();const k=e.key.toLowerCase();if(k=="escape")return close_();K[k]=1;if(!e.repeat&&(k==" "||k=="enter"))G.hit&&G.hit()},true);
 addEventListener("keyup",e=>{K[e.key.toLowerCase()]=0},true);
 const at=e=>{const r=c.getBoundingClientRect();M.x=(e.clientX-r.left)/r.width*240;M.y=(e.clientY-r.top)/r.height*160};
 c.onpointerdown=e=>{at(e);M.down=1;G&&G.hit&&G.hit()};c.onpointermove=at;addEventListener("pointerup",()=>M.down=0);
-function open(name,help,game,key){pact(key);for(const k in keys)keys[k]=0;for(const k in K)K[k]=0;M.down=0;P.v=0;title.textContent=name;info.textContent=help;G=game;box.style.display="flex";last=performance.now();const loop=n=>{if(!G)return;const dt=Math.min(.05,(n-last)/1000);last=n;G.run(dt,n);if(G.over){R(0,66,"#000c",240,28);T(G.over,120,83,"#ffd23f")}raf=requestAnimationFrame(loop)};raf=requestAnimationFrame(loop)}
+function open(name,help,game,key){pact(key);for(const k in keys)keys[k]=0;for(const k in K)K[k]=0;M.down=0;P.v=0;title.textContent=name;info.textContent=help;G=game;box.style.display="flex";last=performance.now();const loop=n=>{if(!G)return;const dt=Math.min(.05,(n-last)/1000);last=n;G.run(dt,n);if(G.over){R(0,66,"#000c",240,28);T(G.over,120,83,"#ffd23f")}raf=(window.VRRAF||requestAnimationFrame)(loop)};raf=requestAnimationFrame(loop)}
 function striker(){let t=0,p=0,puck=0,goal=0,tries=3,best=0;return{hit(){if(this.over||goal||!tries)return;goal=Math.max(.05,Math.pow(p,2));tries--;sfx("pop")},run(dt){t+=dt;if(!goal){p=Math.abs(Math.sin(t*3.2));puck=Math.max(0,puck-dt)}else{puck+=dt*1.6;if(puck>=goal){puck=goal;best=Math.max(best,goal*999|0);if(goal>.93){sfx("bell");win(300,"DING! The bell rings!")}else if(!tries)win(best>600?100:0,"Best: "+best);goal=0}}
 R(0,0,"#1a1030",240,160);R(108,18,"#ffd23f",24,128);R(111,21,"#3a1430",18,122);for(let i=0;i<12;i++)R(113,133-i*10,puck*12>i?["#59ff88","#ffd23f","#ff8f3a","#ff4f6a"][i/3|0]:"#5a2a50",14,7);R(105,142-puck*128,"#fff",30,4);R(110,6,puck>.93?"#fff2a0":"#c9a43a",20,12);
 R(30,20,"#000",14,124);R(32,142-p*120,p>.96?"#ff4f6a":"#2ef2ff",10,p*120);T("POWER",37,155);T("swings left: "+tries,190,80);T("best: "+best,190,96)}}}
@@ -1958,37 +1963,6 @@ import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.m
   startGroup.add(startFrame);
 
   // WebXR controller rays. Trigger/select on either hand activates the in-world card.
-  const controllerRaycaster = new THREE.Raycaster();
-  const xrControllers = [];
-  let startRequested = false;
-  function addXRController(index) {
-    const controller = renderer.xr.getController(index);
-    const rayGeometry = new THREE.BufferGeometry().setFromPoints([
-      new THREE.Vector3(0, 0, 0),
-      new THREE.Vector3(0, 0, -1)
-    ]);
-    const rayLine = new THREE.Line(
-      rayGeometry,
-      new THREE.LineBasicMaterial({ color: index === 0 ? 0xff4fb8 : 0x2ef2ff, transparent: true, opacity: 0.9 })
-    );
-    rayLine.scale.z = 8;
-    controller.add(rayLine);
-    controller.addEventListener("select", () => {
-      if (game.started || startRequested || !startGroup.visible) return;
-      controllerRaycaster.setFromXRController(controller);
-      const hits = controllerRaycaster.intersectObject(startCardMesh, false);
-      if (hits.length) {
-        startRequested = true;
-        status.textContent = "Starting TOMOSHIBI…";
-        game.startGame();
-      }
-    });
-    scene.add(controller);
-    xrControllers.push(controller);
-  }
-  addXRController(0);
-  addXRController(1);
-
   // A few low-profile pixel silhouettes on the side edges add peripheral depth.
   for (const side of [-1, 1]) {
     for (let i = 0; i < 5; i++) {
@@ -2004,181 +1978,127 @@ import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.m
   // Gentle hanging pixel lamps at the top corners.
   for (let i = 0; i < 8; i++) {
     const x = -3.6 + i * 1.03;
-    box(0.025, 0.34, 0.025, basic(0x74628e), x, 3.50, -3.20);
-    box(0.12, 0.08, 0.12, basic(i % 2 ? 0x2ef2ff : 0xff4fb8), x, 3.31, -3.20);
+    box(0.025, 0.34, 0.025, basic(0x74628e), x, 4.90, -3.20);
+    box(0.12, 0.08, 0.12, basic(i % 2 ? 0x2ef2ff : 0xff4fb8), x, 4.71, -3.20);
   }
 
-  let previewing = false;
-  let dragging = false;
-  let pointerX = 0;
-  let pointerY = 0;
-  let yaw = 0;
-  let pitch = 0;
-  let sessionActive = false;
+  const W=1280,H=720,$=id=>document.getElementById(id);
+const mkScreen=()=>{const c=document.createElement("canvas");c.width=W;c.height=H;const x=c.getContext("2d");x.imageSmoothingEnabled=false;
+  const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.magFilter=THREE.NearestFilter;t.minFilter=THREE.LinearFilter;t.generateMipmaps=false;return{c,x,t}};
+const front=mkScreen(),back=mkScreen();screenMaterial.map=front.t;screenMaterial.side=THREE.FrontSide;
+const frontMesh=plane(screenWidth,screenHeight,screenMaterial,0,screenY,screenZ+0.005);
+const rearGroup=new THREE.Group();rearGroup.position.set(0,screenY,3.9);rearGroup.rotation.y=Math.PI;rearGroup.visible=false;scene.add(rearGroup);
+plane(screenWidth+0.3,screenHeight+0.3,basic(0xff4fb8),0,0,-0.02,rearGroup);
+const rearMesh=plane(screenWidth,screenHeight,new THREE.MeshBasicMaterial({map:back.t}),0,0,0,rearGroup);
+for(const[s,t]of[[front,"TOMOSHIBI"],[back,"TURN AROUND TO PLAY THE PARK"]]){s.x.fillStyle="#120a1e";s.x.fillRect(0,0,W,H);s.x.fillStyle="#ffd6f0";s.x.font="48px monospace";s.x.textAlign="center";s.x.fillText(t,640,360)}
 
-  function setCanvasModeSize() {
-    if (game.setVRResolution) game.setVRResolution(1600, 900);
-    gameTexture.needsUpdate = true;
-  }
-  function restoreCanvasSize() {
-    if (game.restoreResolution) game.restoreResolution();
-    gameTexture.needsUpdate = true;
-  }
-  function resizeRenderer() {
-    const w = Math.max(1, window.innerWidth);
-    const h = Math.max(1, window.innerHeight);
-    renderer.setSize(w, h);
-    if (!renderer.xr.isPresenting) {
-      camera.aspect = w / h;
-      camera.updateProjectionMatrix();
-    }
-  }
-  window.addEventListener("resize", resizeRenderer);
+// UI overlay drawn onto whichever screen is live, so DOM menus work in VR
+let zones=[],menu=false,popped=0,aim=null,held=null;
+function btn(x,label,bx,by,w,h,fn){x.fillStyle="#2a1838";x.fillRect(bx,by,w,h);x.strokeStyle="#ff8fd0";x.lineWidth=3;x.strokeRect(bx,by,w,h);
+  x.fillStyle="#fff";x.font="24px monospace";x.textAlign="center";x.textBaseline="middle";x.fillText(label.slice(0,Math.floor(w/14)),bx+w/2,by+h/2);zones.push({bx,by,w,h,fn})}
+function text(x,str,y,col="#ffd6f0",size=26){x.font=size+"px monospace";x.textAlign="center";x.textBaseline="middle";
+  const lines=[];for(const para of String(str).split("\n")){let l="";for(const w of para.split(" ")){if(x.measureText(l+w).width>1100){lines.push(l);l=""}l+=w+" "}lines.push(l)}
+  x.fillStyle="#000b";x.fillRect(60,y-size,1160,lines.length*(size+8)+size);x.fillStyle=col;lines.forEach((l,i)=>x.fillText(l,640,y+i*(size+8)));return y+lines.length*(size+8)+size}
+const shown=id=>{const e=$(id);return e&&getComputedStyle(e).display!=="none"};
+function cover(el){const r=el.getBoundingClientRect(),k=Math.max(r.width/el.width,r.height/el.height);return{l:r.left+(r.width-el.width*k)/2,t:r.top+(r.height-el.height*k)/2,k}}
+function cycle(id){const e=$(id);e.selectedIndex=(e.selectedIndex+1)%e.options.length;e.dispatchEvent(new Event("input",{bubbles:true}));e.dispatchEvent(new Event("change",{bubbles:true}))}
+function zoom(d){window.dispatchEvent(new WheelEvent("wheel",{deltaY:-d}))}
+function key(k,down=true){window.dispatchEvent(new KeyboardEvent(down?"keydown":"keyup",{key:k,bubbles:true}))}
+function menuItems(){const c=id=>()=>$(id).click(),items=[["Close menu",()=>menu=false],["Zoom in",()=>zoom(1)],["Zoom out",()=>zoom(-1)],
+  ["Time: "+$("tod").value,()=>cycle("tod")],["Weather: "+$("wx").value,()=>cycle("wx")],["Mute / unmute",c("mu")],["Save",c("sv")],["Load",c("ld")],
+  ["Unlock park (cheat)",c("parkcheat")],["Unlock sandbox (cheat)",c("sbcheat")],[game.sandbox?"Exit sandbox":"Enter sandbox",()=>{game.toggleSandbox();menu=false}],
+  ["Exit VR",()=>renderer.xr.getSession()?.end()]];
+  if(game.sandbox){items.push(["Spawn: "+$("spn").value,()=>cycle("spn")]);document.querySelectorAll("#sbbar [data-tl]").forEach(b=>items.push([(b.classList.contains("on")?"> ":"")+b.textContent,()=>{b.click();menu=false}]))}
+  return items}
+function compose(s){const x=s.x,mini=window.TOMO_MINI;zones=[];x.imageSmoothingEnabled=false;x.fillStyle="#000";x.fillRect(0,0,W,H);
+  x.drawImage(game.canvas,0,0,W,H);
+  for(const id of["ic","sc"])if(shown(id)){const e=$(id),k=Math.max(W/e.width,H/e.height);x.drawImage(e,(W-e.width*k)/2,(H-e.height*k)/2,e.width*k,e.height*k)}
+  const inMini=mini&&mini.box.style.display==="flex";
+  if(inMini){x.fillStyle="#0a0614";x.fillRect(0,0,W,H);x.drawImage(mini.c,160,40,960,640);text(x,mini.title.textContent+" · "+mini.info.textContent+" · B to leave",24,"#ffd6f0",20)}
+  else{const hud=$("hud").innerText.trim();if(hud){x.font="22px monospace";x.textAlign="left";x.textBaseline="top";x.fillStyle="#ffe3a3";hud.split("\n").forEach((l,i)=>x.fillText(l,20,18+i*28))}
+    const t=$("toast");if(t.style.opacity==="1")text(x,t.textContent.replace(/Press L three times[^!]*!/,"Turn around to play!"),120,"#ffe3a3",30);
+    if(shown("dlg")){const d=$("dlg");let y=text(x,d.querySelector("p")?.textContent||"",430);d.querySelectorAll("button").forEach((b,i)=>btn(x,b.textContent,240,y+i*54,800,46,()=>b.click()))}
+    else if($("tip").textContent)text(x,$("tip").textContent.replace(/click/gi,"trigger").replace(/press L three times to go back/i,"turn around to go back"),680,"#ffd6f0",20);
+    if(shown("ic")&&!shown("dlg"))btn(x,"Back",1120,20,140,50,()=>key("Escape"));
+    btn(x,"MENU",1120,80,140,50,()=>menu=true)}
+  if(menu){zones=[];x.fillStyle="#0a0614f2";x.fillRect(0,0,W,H);menuItems().forEach(([l,f],i)=>btn(x,l,i%2?660:120,30+(i>>1)*72,500,60,f))}
+  if(aim&&aim.screen===s){x.strokeStyle="#59ff88";x.lineWidth=4;x.beginPath();x.arc(aim.x,aim.y,10,0,7);x.stroke()}
+  s.t.needsUpdate=true}
 
-  let previousStarted = false;
-  function animate(time) {
-    if (game.started && !previousStarted) {
-      previousStarted = true;
-      startGroup.visible = false;
-      previewButton.style.display = "block";
-      status.textContent = renderer.xr.isPresenting ? "Game started · controller support next" : "Game ready · enter VR";
-    }
-    if (time - lastWater > 110) {
-      paintWater(time);
-      lastWater = time;
-    }
-    gameTexture.needsUpdate = true;
-    wheelGroup.rotation.z = Math.sin(time * 0.00018) * 0.035 + time * 0.000055;
-    if (previewing && !renderer.xr.isPresenting) {
-      camera.rotation.order = "YXZ";
-      camera.rotation.y = yaw;
-      camera.rotation.x = pitch;
-    }
-    renderer.render(scene, camera);
-  }
+// pointer: VR screen pixel -> the same events a mouse would send
+function send(el,type,x,y){const E=type.startsWith("pointer")?PointerEvent:MouseEvent;el.dispatchEvent(new E(type,{clientX:x,clientY:y,bubbles:true,button:0}))}
+function target(p){const mini=window.TOMO_MINI;
+  if(mini&&mini.box.style.display==="flex"){const r=mini.c.getBoundingClientRect();return[mini.c,r.left+(p.x-160)/960*r.width,r.top+(p.y-40)/640*r.height]}
+  if(shown("ic")){const e=$("ic"),m=cover(e),k=Math.max(W/e.width,H/e.height);return[e,m.l+(p.x-(W-e.width*k)/2)/k*m.k,m.t+(p.y-(H-e.height*k)/2)/k*m.k]}
+  return[game.canvas,p.x*game.canvas.width/W,p.y*game.canvas.height/H]}
+function press(){if(!game.started){game.startGame();return}if(!aim)return;
+  const z=zones.find(z=>aim.x>=z.bx&&aim.x<=z.bx+z.w&&aim.y>=z.by&&aim.y<=z.by+z.h);
+  if(z){z.fn();return}if(menu)return;const[el,x,y]=target(aim);held=el;send(el,"mousemove",x,y);send(el,"pointerdown",x,y)}
+function release(){if(!held||!aim){if(held)send(held,"pointerup",0,0);held=null;return}const[el,x,y]=target(aim);send(el,"pointerup",x,y);if(el===held)send(el,"click",x,y);held=null}
 
-  let rendering = false;
-  function startRender() {
-    if (!rendering) { renderer.setAnimationLoop(animate); rendering = true; }
-  }
-  function stopRender() {
-    if (rendering) { renderer.setAnimationLoop(null); rendering = false; }
-  }
-  function showPreview() {
-    if (!game.started) return;
-    setCanvasModeSize();
-    previewing = true;
-    yaw = 0; pitch = 0;
-    renderer.domElement.style.display = "block";
-    previewButton.style.display = "none";
-    enterButton.style.display = "none";
-    exitButton.style.display = "block";
-    status.textContent = "Drag to look around · water below · park behind";
-    startRender();
-  }
-  function hidePreview() {
-    if (!previewing) return;
-    previewing = false;
-    renderer.domElement.style.display = "none";
-    previewButton.style.display = "block";
-    enterButton.style.display = "block";
-    exitButton.style.display = "none";
-    stopRender();
-    restoreCanvasSize();
-  }
-  previewButton.addEventListener("click", showPreview);
-  exitButton.addEventListener("click", hidePreview);
-  renderer.domElement.addEventListener("pointerdown", e => {
-    if (!previewing || renderer.xr.isPresenting) return;
-    dragging = true; pointerX = e.clientX; pointerY = e.clientY;
-    renderer.domElement.setPointerCapture?.(e.pointerId);
-  });
-  renderer.domElement.addEventListener("pointermove", e => {
-    if (!dragging || !previewing || renderer.xr.isPresenting) return;
-    const dx = e.clientX - pointerX, dy = e.clientY - pointerY;
-    pointerX = e.clientX; pointerY = e.clientY;
-    yaw -= dx * 0.004;
-    pitch = Math.max(-1.15, Math.min(1.15, pitch - dy * 0.003));
-  });
-  const endDrag = () => { dragging = false; };
-  renderer.domElement.addEventListener("pointerup", endDrag);
-  renderer.domElement.addEventListener("pointercancel", endDrag);
+const ray=new THREE.Raycaster(),pads=[],keysDown={};
+for(const i of[0,1]){const c=renderer.xr.getController(i);
+  const line=new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(),new THREE.Vector3(0,0,-5)]),new THREE.LineBasicMaterial({color:i?0x2ef2ff:0xff4fb8}));c.add(line);
+  c.addEventListener("connected",e=>c.userData.src=e.data);c.addEventListener("disconnected",()=>c.userData.src=null);
+  c.addEventListener("selectstart",()=>{activeHand=c;updateAim();press()});c.addEventListener("selectend",()=>{if(activeHand===c)release()});
+  scene.add(c);pads.push(c)}
+let activeHand=pads[1];
+function live(){return game.area==="park"?back:front}
+function updateAim(){aim=null;if(!renderer.xr.isPresenting)return;activeHand.updateMatrixWorld();ray.setFromXRController(activeHand);
+  const s=live(),hit=ray.intersectObject(s===back?rearMesh:frontMesh,false)[0];
+  if(hit)aim={screen:s,x:hit.uv.x*W,y:(1-hit.uv.y)*H}}
+function hold(k,on){if(!!keysDown[k]!==on){keysDown[k]=on;key(k,on)}}
+function input(){let ax=0,ay=0;
+  for(const c of pads){const src=c.userData.src,g=src?.gamepad;if(!g)continue;
+    const left=src.handedness==="left",sx=g.axes[2]||0,sy=g.axes[3]||0;
+    if(left)ax=sx;else{ay=sy;if(Math.abs(sx)>.6&&Math.abs(ax)<.3)ax=sx}
+    const prev=c.userData.prev||[],now=g.buttons.map(b=>b.pressed);c.userData.prev=now;
+    const hit=n=>now[n]&&!prev[n];
+    if(hit(1))menu=!menu;
+    if(hit(4)&&!menu)game.near()
+    if(hit(5)){if(menu)menu=false;else key("Escape")}}
+  hold("a",ax<-.4&&!menu);hold("d",ax>.4&&!menu);hold("w",ay<-.6&&!menu);hold("s",ay>.6&&!menu);
+  if(Math.abs(ay)>.5&&!menu)zoom(-ay*.15)}
 
-  async function refreshSupport() {
-    if (!navigator.xr || !navigator.xr.isSessionSupported) {
-      enterButton.disabled = true;
-      status.textContent = "WebXR not available in this browser";
-      return;
-    }
-    try {
-      const supported = await navigator.xr.isSessionSupported("immersive-vr");
-      enterButton.disabled = !supported;
-      status.textContent = supported ? "WebXR headset detected" : "No immersive VR runtime detected";
-    } catch (err) {
-      enterButton.disabled = true;
-      status.textContent = "Open from a secure HTTPS page to use VR";
-    }
-  }
+const look=new THREE.Vector3();
+function update(time){
+  if(game.park&&!rearGroup.visible){rearGroup.visible=true;popped=time}
+  if(rearGroup.visible){const k=Math.min(1,(time-popped)/700);rearGroup.scale.setScalar(Math.max(.01,1+2.7*(k-1)**3+1.7*(k-1)**2))}
+  if(game.started&&rearGroup.visible&&!held){(renderer.xr.isPresenting?renderer.xr.getCamera():camera).getWorldDirection(look);
+    if(look.z>.5)game.go("park");else if(look.z<-.5)game.go("city")}
+  startGroup.visible=!game.started;
+  updateAim();
+  if(held&&aim){const[el,x,y]=target(aim);send(el,"pointermove",x,y);send(el,"mousemove",x,y)}
+  else if(aim&&!menu){const[el,x,y]=target(aim);send(el,"mousemove",x,y)}
+  if(game.started)compose(live())}
 
-  enterButton.addEventListener("click", async () => {
-    if (!navigator.xr) {
-      status.textContent = "This browser does not expose WebXR";
-      return;
-    }
-    try {
-      status.textContent = "Requesting headset…";
-      setCanvasModeSize();
-      const session = await navigator.xr.requestSession("immersive-vr", {
-        optionalFeatures: ["local-floor", "bounded-floor", "hand-tracking"]
-      });
-      await renderer.xr.setSession(session);
-      sessionActive = true;
-      previewing = false;
-      startGroup.visible = !game.started;
-      if (!game.started) status.textContent = "Aim at the TOMOSHIBI sign and press either controller trigger";
-      renderer.domElement.style.display = "block";
-      tools.style.display = "none";
-      startRender();
-      session.addEventListener("end", () => {
-        sessionActive = false;
-        renderer.domElement.style.display = "none";
-        tools.style.display = "flex";
-        previewButton.style.display = "block";
-        enterButton.style.display = "block";
-        exitButton.style.display = "none";
-        status.textContent = game.started ? "VR session ended" : "Enter VR to start with your controller";
-        startGroup.visible = !game.started;
-        stopRender();
-        restoreCanvasSize();
-        refreshSupport();
-      }, { once: true });
-    } catch (err) {
-      console.error("TOMOSHIBI VR session error:", err);
-      status.textContent = err && err.name === "NotAllowedError" ? "VR permission was not granted" : "Could not start VR — check headset/browser support";
-      restoreCanvasSize();
-    }
-  });
+let queue=[],previewing=false,drag=null,yaw=0,pitch=0;
+function animate(time){
+  if(renderer.xr.isPresenting){input();const q=queue;queue=[];const now=performance.now();game.tick(now);q.forEach(f=>f(now))}
+  else if(previewing){camera.rotation.set(pitch,yaw,0,"YXZ")}
+  update(time);
+  if(time-lastWater>110){paintWater(time);lastWater=time}
+  wheelGroup.rotation.z=time*.00006;
+  renderer.render(scene,camera)}
+function setPreview(on){previewing=on;renderer.domElement.style.display=on?"block":"none";exitButton.style.display=on?"block":"none";previewButton.style.display=on?"none":"block";enterButton.style.display=on?"none":"block";
+  camera.position.set(0,on?1.6:0,0);renderer.setAnimationLoop(on?animate:null)}
+previewButton.onclick=()=>setPreview(true);exitButton.onclick=()=>setPreview(false);
+const el=renderer.domElement;el.style.display="none";
+el.onpointerdown=e=>drag=[e.clientX,e.clientY];window.addEventListener("pointerup",e=>{if(e.target===el)drag=null});
+el.onpointermove=e=>{if(!drag)return;yaw+=(e.clientX-drag[0])*.004;pitch=Math.max(-1,Math.min(1,pitch+(e.clientY-drag[1])*.004));drag=[e.clientX,e.clientY]};
+window.addEventListener("resize",()=>{if(renderer.xr.isPresenting)return;renderer.setSize(innerWidth,innerHeight);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()});
 
-  // Enter VR is available on the original title screen. The 3D preview appears
-  // after the original game starts; inside VR, the controller ray activates the 3D sign.
-  tools.style.display = "flex";
-  previewButton.style.display = game.started ? "block" : "none";
-  status.textContent = "Enter VR first · then aim at the title sign and press trigger";
-  refreshSupport();
-  const revealLoop = window.setInterval(() => {
-    if (game.started) {
-      previewButton.style.display = "block";
-      window.clearInterval(revealLoop);
-    }
-  }, 250);
-
-  document.addEventListener("visibilitychange", () => {
-    if (document.hidden && previewing && !sessionActive) hidePreview();
-  });
-  window.addEventListener("beforeunload", () => {
-    try { if (renderer.xr.getSession()) renderer.xr.getSession().end(); } catch (_) {}
-    try { renderer.dispose(); } catch (_) {}
-  });
+enterButton.onclick=async()=>{
+  if(!navigator.xr){status.textContent="This browser has no WebXR";return}
+  try{if(previewing)setPreview(false);
+    const session=await navigator.xr.requestSession("immersive-vr",{optionalFeatures:["local-floor","bounded-floor","hand-tracking"]});
+    window.VRDRIVE=true;window.VRRAF=f=>(queue.push(f),0);game.setVRResolution(W,H);camera.position.set(0,0,0);
+    session.addEventListener("end",()=>{window.VRDRIVE=false;window.VRRAF=null;renderer.setAnimationLoop(null);el.style.display="none";tools.style.display="flex";
+      for(const k in keysDown)hold(k,false);menu=false;held=null;aim=null;queue.forEach(f=>requestAnimationFrame(f));queue=[];game.restoreResolution();game.resume()},{once:true});
+    await renderer.xr.setSession(session);tools.style.display="none";el.style.display="block";renderer.setAnimationLoop(animate);
+  }catch(err){console.error(err);status.textContent="Could not start VR: "+err.message}};
+tools.style.display="flex";previewButton.style.display="block";
+status.textContent="Trigger: click · Left stick: move · Right stick: zoom · Grip: menu · A: use · B: back";
 })();
 </script>
 
