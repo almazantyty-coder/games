@@ -129,21 +129,29 @@ const items=[...TYPES.map((d,i)=>({n:d.n,c:d.c,k:i})),{n:'Zero-G',c:[.7,.45,1],k
 const orbs=items.map((it,i)=>{const a=(i-(items.length-1)/2)*.19;
  const m=new THREE.Mesh(new THREE.SphereGeometry(.035,14,10),new THREE.MeshBasicMaterial({color:new THREE.Color().setRGB(it.c[0],it.c[1],it.c[2],THREE.SRGBColorSpace)}));
  m.position.set(Math.sin(a)*.55,0,-Math.cos(a)*.55);const s=label(it.n);s.position.set(0,i%2?.1:.065,0);m.add(s);pal.add(m);return{m,it}});
-function pick(k){if(typeof k==='number')sel=k;else if(k==='g')gMul=gMul?0:1;else if(k==='x')al.fill(0);else if(k==='q')setQ(Q^1);else if(k==='s'){scan=scan?0:1;if(scan&&!Q)setQ(1)}else if(k==='v'){if(pass){virt=virt?0:1;applyBg()}}else if(k==='w')showRoom=showRoom?0:1}
+function pick(k){if(typeof k==='number')sel=k;else if(k==='g')gMul=gMul?0:1;else if(k==='x')al.fill(0);else if(k==='q')setQ(Q^1);else if(k==='s'){scan=scan?0:1;if(scan&&!Q)setQ(1)}else if(k==='v'){if(pass){virt=virt?0:1;applyBg()}}else if(k==='w')showRoom=showRoom?0:1;else if(k==='c')place()}
 function setQ(q){Q=q;cap=q?2200:4500;for(let i=cap;i<N;i++)al[i]=0;renderer.xr.setFramebufferScaleFactor(q?1.25:1);renderer.xr.setFoveation(q?.2:1);try{localStorage.gooQ=q}catch(e){}}
 // settings row (poke): quality tier, room scan, room overlay
-[{k:'q',t:()=>Q?'Goo: Medium':'Goo: Low',c:[1,.85,.3]},{k:'s',t:()=>scan?'Scan: On':'Scan: Off',c:[.3,1,.8]},{k:'v',t:()=>(!pass||virt)?'Room: Virtual':'Room: Real',c:[.5,.6,1]},{k:'w',t:()=>showRoom?'Mesh: On':'Mesh: Off',c:[.8,.5,1]}].forEach((it,i)=>{
+[{k:'q',t:()=>Q?'Goo: Medium':'Goo: Low',c:[1,.85,.3]},{k:'s',t:()=>scan?'Scan: On':'Scan: Off',c:[.3,1,.8]},{k:'v',t:()=>(!pass||virt)?'Room: Virtual':'Room: Real',c:[.5,.6,1]},{k:'w',t:()=>showRoom?'Mesh: On':'Mesh: Off',c:[.8,.5,1]},{k:'c',t:()=>'Recenter',c:[1,1,1]}].forEach((it,i)=>{
  const m=new THREE.Mesh(new THREE.OctahedronGeometry(.045),new THREE.MeshBasicMaterial({color:new THREE.Color().setRGB(it.c[0],it.c[1],it.c[2],THREE.SRGBColorSpace)}));
- const a=(i-1.5)*.3;m.position.set(Math.sin(a)*.55,.2,-Math.cos(a)*.55);const s=label(it.t());s.position.set(0,.075,0);m.add(s);pal.add(m);orbs.push({m,it,s,txt:it.t()})});
+ const a=(i-2)*.3;m.position.set(Math.sin(a)*.55,-.17,-Math.cos(a)*.55);const s=label(it.t());s.position.set(0,.075,0);m.add(s);pal.add(m);orbs.push({m,it,s,txt:it.t()})});
 setQ(Q);
 const stc=document.createElement('canvas');stc.width=1024;stc.height=128;const stx=stc.getContext('2d'),stt=new THREE.CanvasTexture(stc),st=new THREE.Sprite(new THREE.SpriteMaterial({map:stt,depthTest:false,transparent:true}));
-st.scale.set(.6,.075,1);st.position.set(0,.33,-.55);st.renderOrder=9;pal.add(st);let stS='x';
+st.scale.set(.6,.075,1);st.position.set(0,.27,-.55);st.renderOrder=9;pal.add(st);let stS='x';
 function setStatus(t){if(t===stS)return;stS=t;stx.clearRect(0,0,1024,128);stx.font='bold 46px system-ui,sans-serif';stx.textAlign='center';stx.fillStyle='#fff';stx.shadowColor='#000';stx.shadowBlur=8;stx.fillText(t,512,80);stt.needsUpdate=true}
 function applyBg(){const on=virt||!pass;scene.background=on?new THREE.Color(0x05060d):null;scene.fog=on?new THREE.Fog(0x05060d,5,14):null;grid.visible=stars.visible=!!on}
 let hasPlanes=0;
 function statusText(){return !scan?'':!pass?'Scan needs START AR (not ENTER VR)':!hasPlanes?'No plane data from this browser':planes.size?'Scanning: '+planes.size+' surfaces':'No surfaces yet - do Space Setup on Quest'}
-function place(){const c=renderer.xr.getCamera();c.getWorldPosition(v1);c.getWorldDirection(v2);
- pal.position.set(v1.x,v1.y-.4,v1.z);pal.rotation.y=Math.atan2(-v2.x,-v2.z);pal.updateMatrixWorld(true)}
+let fixed=0,headY=0,placed=0;
+function place(){if(!renderer.xr.isPresenting)return;const c=renderer.xr.getCamera();c.getWorldPosition(v1);c.getWorldDirection(v2);
+ if(!fixed){fixed=1;if(v1.y<.3||v1.y>2.3){ // floor level is wrong (not floor-based): shift the world so the head is at 1.6 m
+  const r=renderer.xr.getReferenceSpace();if(r&&r.getOffsetReferenceSpace){renderer.xr.setReferenceSpace(r.getOffsetReferenceSpace(new XRRigidTransform({x:0,y:v1.y-1.6,z:0})));plc=3;return}}}
+ pal.position.set(v1.x,v1.y-.45,v1.z);pal.rotation.y=Math.atan2(-v2.x,-v2.z);pal.updateMatrixWorld(true);placed=1}
+function follow(){const c=renderer.xr.getCamera();c.getWorldPosition(v1);headY=v1.y;if(!placed)return;
+ c.getWorldDirection(v2);let dy=Math.atan2(-v2.x,-v2.z)-pal.rotation.y;dy=Math.atan2(Math.sin(dy),Math.cos(dy));
+ if(Math.hypot(pal.position.x-v1.x,pal.position.z-v1.z)<.9&&Math.abs(dy)<1.7)return;
+ for(const H of hands)if(H.on&&Math.hypot(H.p[0]-pal.position.x,H.p[1]-pal.position.y,H.p[2]-pal.position.z)<.6)return;
+ place()}
 
 /* ---------- physics ---------- */
 const H3=(x,y,z)=>((x*73856093)^(y*19349663)^(z*83492791))&(HS-1),cell=v=>Math.floor(v/CS)+64;
@@ -344,7 +352,7 @@ function desktop(dt){
 
 /* ---------- main loop ---------- */
 let last=0,fT=0,fN=0,plc=0;const hint=document.getElementById('hint');
-renderer.xr.addEventListener('sessionstart',()=>{plc=40;hint.style.display='none';const s=renderer.xr.getSession();pass=s.environmentBlendMode&&s.environmentBlendMode!=='opaque'?1:0;virt=pass?0:1;applyBg()});
+renderer.xr.addEventListener('sessionstart',()=>{plc=40;fixed=0;placed=0;hint.style.display='none';const s=renderer.xr.getSession();pass=s.environmentBlendMode&&s.environmentBlendMode!=='opaque'?1:0;virt=pass?0:1;applyBg()});
 renderer.xr.addEventListener('sessionend',()=>{hint.style.display='';pass=0;virt=1;applyBg();for(const e of planes.values())scene.remove(e.mesh);planes.clear()});
 renderer.setAnimationLoop((t,frame)=>{
  const raw=(t-last)/1000;last=t;const dt=Math.min(Math.max(raw,.001),.02);T+=dt;
@@ -353,7 +361,7 @@ renderer.setAnimationLoop((t,frame)=>{
  if(fT>1){const av=fT/fN,tg=xr?.0145:.0185; // keep frame rate: shrink or grow the live particle cap
   if(av>tg&&cap>600)cap=Math.floor(cap*.9);else if(av<tg*.88&&cap<N)cap=Math.min(N,Math.floor(cap*1.06));
   for(let i=cap;i<N;i++)al[i]=0;fT=fN=0}
- if(xr){if(plc>0&&--plc===0)place();read(dt)}else{hands.forEach(h=>h.on=0);desktop(dt)}
- if(xr)updatePlanes(frame);setStatus(statusText());Q?stepPBD(dt):step(dt);draw();drawHands();renderer.render(scene,camera);
+ if(xr){if(plc>0&&--plc===0)place();read(dt);follow()}else{hands.forEach(h=>h.on=0);desktop(dt)}
+ if(xr)updatePlanes(frame);setStatus(xr?'Head '+headY.toFixed(2)+' m   '+statusText():'');Q?stepPBD(dt):step(dt);draw();drawHands();renderer.render(scene,camera);
 });
 </script></body></html>
