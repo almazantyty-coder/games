@@ -5,27 +5,27 @@
 #hint{position:fixed;left:14px;top:12px;max-width:380px;color:#9fb4d8;font-size:13px;line-height:1.5;pointer-events:none}</style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 </head><body>
-<div id="hint"><b>Goo Room</b><br>Best in a Quest browser with hand tracking on (put controllers down), tap Enter VR.<br>Desktop preview: hold the mouse to spawn, keys 1-0 change matter.</div>
+<div id="hint"><b>Goo Room</b><br>Quest browser, hand tracking on (controllers down). <b>START AR</b> = your real room + room scan. <b>ENTER VR</b> = virtual room only.<br>Desktop preview: hold the mouse to spawn, keys 1-0 change matter.</div>
 <script type="module">
 import * as THREE from 'three';
 import {VRButton} from 'three/addons/webxr/VRButton.js';
 import {ARButton} from 'three/addons/webxr/ARButton.js';
 
 /* ---------- matter types ---------- */
-const N=7000,CS=.1,HS=16384,rnd=Math.random;
+const N=7000,CS=.07,HS=16384,rnd=Math.random;
 const TYPES=[
  {n:'Water',c:[.16,.62,1],r:.02,g:1,dr:.15,rest:.1,fr:.6,rep:250,coh:14,vis:4,hc:.3,pair:1,rate:140},
- {n:'Goo',c:[.5,1,.2],hue:[.22,.45],r:.03,g:.7,dr:1.2,rest:0,fr:9,rep:150,coh:110,vis:6,hc:.75,pair:1,rate:50},
+ {n:'Goo',c:[.5,1,.2],hue:[.22,.45],r:.026,g:.7,dr:1.2,rest:0,fr:9,rep:150,coh:110,vis:6,hc:.75,pair:1,rate:50},
  {n:'Fire',c:[1,.6,.1],r:.035,g:-.35,dr:.7,rest:0,fr:2,hc:.4,glow:1,life:[1.1,2.2],jit:7,rate:160},
- {n:'Lava',c:[.9,.28,.04],r:.035,g:.9,dr:2.2,rest:0,fr:6,rep:200,coh:120,vis:8,hc:.5,pair:1,glow:1,rate:45},
+ {n:'Lava',c:[.9,.28,.04],r:.03,g:.9,dr:2.2,rest:0,fr:6,rep:200,coh:120,vis:8,hc:.5,pair:1,glow:1,rate:45},
  {n:'Sand',c:[.92,.76,.4],r:.014,g:1,dr:.2,rest:.05,fr:14,rep:150,coh:0,vis:2,hc:.3,pair:1,rate:200},
  {n:'Stardust',c:[.7,.85,1],r:.012,g:.03,dr:1.4,rest:.5,fr:1,hc:.5,glow:1,life:[8,14],jit:2.5,rate:120},
  {n:'Plasma',c:[.2,.9,1],r:.02,g:0,dr:.6,rest:.5,fr:1,hc:.3,glow:1,life:[1,2.2],jit:26,rate:120},
  {n:'Bubbles',c:[.45,.8,1],r:.045,g:-.1,dr:1.2,rest:.3,fr:1,hc:.2,glow:1,life:[10,16],jit:.6,rate:14},
- {n:'Bouncy',c:[1,1,1],hue:[0,1],r:.04,g:1,dr:.02,rest:.85,fr:.3,rep:120,coh:0,vis:0,hc:.4,pair:1,rate:12},
+ {n:'Bouncy',c:[1,1,1],hue:[0,1],r:.03,g:1,dr:.02,rest:.85,fr:.3,rep:120,coh:0,vis:0,hc:.4,pair:1,rate:12},
  {n:'Fireflies',c:[.8,1,.3],r:.015,g:0,dr:1,rest:.5,fr:1,hc:.5,glow:1,life:[18,30],jit:1.4,rate:30}
 ];
-let cap=4500,cur=0,gMul=1,sel=0,T=0,cool=0,Q=0,scan=0,showRoom=1,pass=0;try{Q=+localStorage.gooQ||0}catch(e){}
+let cap=4500,cur=0,gMul=1,sel=0,T=0,cool=0,Q=0,scan=0,showRoom=1,pass=0,virt=1;try{Q=+localStorage.gooQ||0}catch(e){}
 const P=new Float32Array(N*3),V=new Float32Array(N*3),Col=new Float32Array(N*3),L=new Float32Array(N),LM=new Float32Array(N),S=new Float32Array(N);
 const ty=new Uint8Array(N),al=new Uint8Array(N),nxt=new Int32Array(N),hd=new Int32Array(HS);
 const col=new THREE.Color();
@@ -129,13 +129,19 @@ const items=[...TYPES.map((d,i)=>({n:d.n,c:d.c,k:i})),{n:'Zero-G',c:[.7,.45,1],k
 const orbs=items.map((it,i)=>{const a=(i-(items.length-1)/2)*.19;
  const m=new THREE.Mesh(new THREE.SphereGeometry(.035,14,10),new THREE.MeshBasicMaterial({color:new THREE.Color().setRGB(it.c[0],it.c[1],it.c[2],THREE.SRGBColorSpace)}));
  m.position.set(Math.sin(a)*.55,0,-Math.cos(a)*.55);const s=label(it.n);s.position.set(0,i%2?.1:.065,0);m.add(s);pal.add(m);return{m,it}});
-function pick(k){if(typeof k==='number')sel=k;else if(k==='g')gMul=gMul?0:1;else if(k==='x')al.fill(0);else if(k==='q')setQ(Q^1);else if(k==='s'){scan=scan?0:1;if(scan&&!Q)setQ(1)}else if(k==='v')showRoom=showRoom?0:1}
-function setQ(q){Q=q;cap=q?3200:4500;for(let i=cap;i<N;i++)al[i]=0;renderer.xr.setFramebufferScaleFactor(q?1.25:1);renderer.xr.setFoveation(q?.2:1);try{localStorage.gooQ=q}catch(e){}}
+function pick(k){if(typeof k==='number')sel=k;else if(k==='g')gMul=gMul?0:1;else if(k==='x')al.fill(0);else if(k==='q')setQ(Q^1);else if(k==='s'){scan=scan?0:1;if(scan&&!Q)setQ(1)}else if(k==='v'){if(pass){virt=virt?0:1;applyBg()}}else if(k==='w')showRoom=showRoom?0:1}
+function setQ(q){Q=q;cap=q?2200:4500;for(let i=cap;i<N;i++)al[i]=0;renderer.xr.setFramebufferScaleFactor(q?1.25:1);renderer.xr.setFoveation(q?.2:1);try{localStorage.gooQ=q}catch(e){}}
 // settings row (poke): quality tier, room scan, room overlay
-[{k:'q',t:()=>Q?'Goo: Medium':'Goo: Low',c:[1,.85,.3]},{k:'s',t:()=>scan?'Scan: On':'Scan: Off',c:[.3,1,.8]},{k:'v',t:()=>showRoom?'Room: Shown':'Room: Hidden',c:[.5,.6,1]}].forEach((it,i)=>{
+[{k:'q',t:()=>Q?'Goo: Medium':'Goo: Low',c:[1,.85,.3]},{k:'s',t:()=>scan?'Scan: On':'Scan: Off',c:[.3,1,.8]},{k:'v',t:()=>(!pass||virt)?'Room: Virtual':'Room: Real',c:[.5,.6,1]},{k:'w',t:()=>showRoom?'Mesh: On':'Mesh: Off',c:[.8,.5,1]}].forEach((it,i)=>{
  const m=new THREE.Mesh(new THREE.OctahedronGeometry(.045),new THREE.MeshBasicMaterial({color:new THREE.Color().setRGB(it.c[0],it.c[1],it.c[2],THREE.SRGBColorSpace)}));
- const a=(i-1)*.3;m.position.set(Math.sin(a)*.55,.2,-Math.cos(a)*.55);const s=label(it.t());s.position.set(0,.075,0);m.add(s);pal.add(m);orbs.push({m,it,s,txt:it.t()})});
+ const a=(i-1.5)*.3;m.position.set(Math.sin(a)*.55,.2,-Math.cos(a)*.55);const s=label(it.t());s.position.set(0,.075,0);m.add(s);pal.add(m);orbs.push({m,it,s,txt:it.t()})});
 setQ(Q);
+const stc=document.createElement('canvas');stc.width=1024;stc.height=128;const stx=stc.getContext('2d'),stt=new THREE.CanvasTexture(stc),st=new THREE.Sprite(new THREE.SpriteMaterial({map:stt,depthTest:false,transparent:true}));
+st.scale.set(.6,.075,1);st.position.set(0,.33,-.55);st.renderOrder=9;pal.add(st);let stS='x';
+function setStatus(t){if(t===stS)return;stS=t;stx.clearRect(0,0,1024,128);stx.font='bold 46px system-ui,sans-serif';stx.textAlign='center';stx.fillStyle='#fff';stx.shadowColor='#000';stx.shadowBlur=8;stx.fillText(t,512,80);stt.needsUpdate=true}
+function applyBg(){const on=virt||!pass;scene.background=on?new THREE.Color(0x05060d):null;scene.fog=on?new THREE.Fog(0x05060d,5,14):null;grid.visible=stars.visible=!!on}
+let hasPlanes=0;
+function statusText(){return !scan?'':!pass?'Scan needs START AR (not ENTER VR)':!hasPlanes?'No plane data from this browser':planes.size?'Scanning: '+planes.size+' surfaces':'No surfaces yet - do Space Setup on Quest'}
 function place(){const c=renderer.xr.getCamera();c.getWorldPosition(v1);c.getWorldDirection(v2);
  pal.position.set(v1.x,v1.y-.4,v1.z);pal.rotation.y=Math.atan2(-v2.x,-v2.z);pal.updateMatrixWorld(true)}
 
@@ -203,7 +209,7 @@ function step(dt){
 const PO=new Float32Array(N*3),CN=new Float32Array(N*3),cf=new Uint8Array(N),th=new Int8Array(N),planes=new Map();
 const planeMat=new THREE.MeshBasicMaterial({color:0x33ddff,wireframe:true,transparent:true,opacity:.35,depthWrite:false});
 function updatePlanes(frame){
- if(!frame||!frame.detectedPlanes)return;
+ hasPlanes=!!(frame&&frame.detectedPlanes);if(!hasPlanes)return;
  if(!scan){for(const e of planes.values())scene.remove(e.mesh);planes.clear();return}
  const ref=renderer.xr.getReferenceSpace(),seen=new Set();
  for(const pl of frame.detectedPlanes){
@@ -235,15 +241,20 @@ function pairPass(mode,dt){ // mode 0: PBD separation + cohesion, mode 1: viscos
     if(d2>=CS*CS||d2<1e-9)continue;
     const b=TYPES[ty[j]],dist=Math.sqrt(d2);
     if(mode){const w=(1-dist/CS)*(a.vis+b.vis)*.3*dt;for(let c=0;c<3;c++){const dv=(V[q+c]-V[k+c])*w;V[k+c]+=dv;V[q+c]-=dv}continue}
-    const rr=(a.r+b.r)*1.15,m=dist<rr?(dist-rr)*.45/dist:(dist-rr)*(a.coh+b.coh)*.5*.0025/dist;
+    const rr=(a.r+b.r)*1.15;let cr=dist<rr?(dist-rr)*.45:(dist-rr)*(a.coh+b.coh)*.5*.0025;if(cr<-.012)cr=-.012;const m=cr/dist;
     P[k]+=ex*m;P[k+1]+=ey*m;P[k+2]+=ez*m;P[q]-=ex*m;P[q+1]-=ey*m;P[q+2]-=ez*m;
    }
  }
 }
+const SUB=1,ITER=2;
 function stepPBD(dt){
+ for(let i=0;i<cap;i++)if(al[i]&&L[i]>0){L[i]-=dt;if(L[i]<=0)al[i]=0}
+ for(let s=0;s<SUB;s++)pbdSub(dt/SUB);
+ pairPass(1,dt);
+}
+function pbdSub(dt){
  for(let i=0;i<cap;i++){ // predict
   if(!al[i])continue;const id=ty[i],d=TYPES[id],k=i*3;
-  if(L[i]>0){L[i]-=dt;if(L[i]<=0){al[i]=0;continue}}
   let ax=0,ay=-9.8*d.g*gMul,az=0;
   if(d.jit){const s=S[i]*50;ax=Math.sin(T*3.1+s*7.3)*d.jit;ay+=Math.sin(T*2.7+s*11.1)*d.jit;az=Math.sin(T*3.7+s*5.9)*d.jit}
   for(const H of hands){if(!H.on)continue;
@@ -257,7 +268,7 @@ function stepPBD(dt){
  }
  hd.fill(-1);
  for(let i=0;i<cap;i++){if(!al[i]||!TYPES[ty[i]].pair)continue;const k=i*3,h=H3(cell(P[k]),cell(P[k+1]),cell(P[k+2]));nxt[i]=hd[h];hd[h]=i}
- for(let it=0;it<3;it++){ // constraint iterations
+ for(let it=0;it<ITER;it++){ // constraint iterations
   pairPass(0,dt);
   for(let i=0;i<cap;i++){
    if(!al[i])continue;const id=ty[i],d=TYPES[id],k=i*3;let dead=0;
@@ -282,7 +293,6 @@ function stepPBD(dt){
   const sp=V[k]*V[k]+V[k+1]*V[k+1]+V[k+2]*V[k+2];if(sp>64){const c=8/Math.sqrt(sp);V[k]*=c;V[k+1]*=c;V[k+2]*=c}
   if(th[i]>=0){const H=hands[th[i]/26|0],q=(th[i]%26)*3;V[k]+=(H.v[q]-V[k])*d.hc*.5;V[k+1]+=(H.v[q+1]-V[k+1])*d.hc*.5;V[k+2]+=(H.v[q+2]-V[k+2])*d.hc*.5}
  }
- pairPass(1,dt);
 }
 
 /* ---------- drawing ---------- */
@@ -291,7 +301,7 @@ function draw(){
  for(let i=0;i<cap;i++){
   if(!al[i])continue;const id=ty[i],d=TYPES[id],k=i*3,f=L[i]>0?L[i]/LM[i]:1;
   let s=d.r,r=Col[k],g=Col[k+1],bl=Col[k+2];
-  if(Q&&id<2){const sp=Math.min(.5,Math.hypot(V[k],V[k+1],V[k+2])*.07),o=w*16,c=w*3,z=id?1.3:1.65;
+  if(Q&&id<2){const sp=Math.min(.5,Math.hypot(V[k],V[k+1],V[k+2])*.07),o=w*16,c=w*3,z=id?1.9:1.65;
    wm[o]=wm[o+5]=wm[o+10]=s*z;wm[o+12]=P[k];wm[o+13]=P[k+1];wm[o+14]=P[k+2];wm[o+15]=1;wc[c]=r+sp;wc[c+1]=g+sp;wc[c+2]=bl+sp;w++;continue}
   if(d.glow){
    if(id===2){s*=(.35+1.3*f)*(Q?.7:1);r=.5+.5*f;g=.08+.8*f*f;bl=.01+.3*f*f*f}
@@ -307,7 +317,7 @@ function draw(){
  }
  solid.count=a;glow.count=b;water.count=w;
  for(const m of [solid,glow,water]){m.instanceMatrix.needsUpdate=true;m.instanceColor.needsUpdate=true}
- for(const o of orbs){const k=o.it.k;o.m.scale.setScalar((k===sel||(k==='g'&&!gMul)||(k==='s'&&scan)||(k==='q'&&Q)||(k==='v'&&showRoom))?1.4:1);if(o.it.t){const t=o.it.t();if(t!==o.txt){o.txt=t;o.s.userData.set(t)}}}
+ for(const o of orbs){const k=o.it.k;o.m.scale.setScalar((k===sel||(k==='g'&&!gMul)||(k==='s'&&scan)||(k==='q'&&Q)||(k==='v'&&pass&&!virt)||(k==='w'&&showRoom))?1.4:1);if(o.it.t){const t=o.it.t();if(t!==o.txt){o.txt=t;o.s.userData.set(t)}}}
 }
 function drawHands(){
  let n=0;
@@ -334,16 +344,16 @@ function desktop(dt){
 
 /* ---------- main loop ---------- */
 let last=0,fT=0,fN=0,plc=0;const hint=document.getElementById('hint');
-renderer.xr.addEventListener('sessionstart',()=>{plc=40;hint.style.display='none';const s=renderer.xr.getSession();pass=s.environmentBlendMode&&s.environmentBlendMode!=='opaque'?1:0;if(pass){scene.background=null;scene.fog=null;grid.visible=stars.visible=false}});
-renderer.xr.addEventListener('sessionend',()=>{hint.style.display='';if(pass){scene.background=new THREE.Color(0x05060d);scene.fog=new THREE.Fog(0x05060d,5,14);grid.visible=stars.visible=true;pass=0}for(const e of planes.values())scene.remove(e.mesh);planes.clear()});
+renderer.xr.addEventListener('sessionstart',()=>{plc=40;hint.style.display='none';const s=renderer.xr.getSession();pass=s.environmentBlendMode&&s.environmentBlendMode!=='opaque'?1:0;virt=pass?0:1;applyBg()});
+renderer.xr.addEventListener('sessionend',()=>{hint.style.display='';pass=0;virt=1;applyBg();for(const e of planes.values())scene.remove(e.mesh);planes.clear()});
 renderer.setAnimationLoop((t,frame)=>{
  const raw=(t-last)/1000;last=t;const dt=Math.min(Math.max(raw,.001),.02);T+=dt;
  const xr=renderer.xr.isPresenting;
  if(raw<.1){fT+=raw;fN++}
  if(fT>1){const av=fT/fN,tg=xr?.0145:.0185; // keep frame rate: shrink or grow the live particle cap
-  if(av>tg&&cap>1500)cap=Math.floor(cap*.9);else if(av<tg*.88&&cap<N)cap=Math.min(N,Math.floor(cap*1.06));
+  if(av>tg&&cap>600)cap=Math.floor(cap*.9);else if(av<tg*.88&&cap<N)cap=Math.min(N,Math.floor(cap*1.06));
   for(let i=cap;i<N;i++)al[i]=0;fT=fN=0}
  if(xr){if(plc>0&&--plc===0)place();read(dt)}else{hands.forEach(h=>h.on=0);desktop(dt)}
- if(xr)updatePlanes(frame);Q?stepPBD(dt):step(dt);draw();drawHands();renderer.render(scene,camera);
+ if(xr)updatePlanes(frame);setStatus(statusText());Q?stepPBD(dt):step(dt);draw();drawHands();renderer.render(scene,camera);
 });
 </script></body></html>
