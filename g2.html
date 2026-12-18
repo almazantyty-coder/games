@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Goo Room - hand-tracked WebXR particle playground</title>
+<style>html,body{margin:0;height:100%;background:#05060d;overflow:hidden;font-family:system-ui,sans-serif}
+#hint{position:fixed;left:14px;top:12px;max-width:380px;color:#9fb4d8;font-size:13px;line-height:1.5;pointer-events:none}</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+</head><body>
+<div id="hint"><b>Goo Room</b><br>Best in a Quest browser with hand tracking on (put controllers down), tap Enter VR.<br>Desktop preview: hold the mouse to spawn, keys 1-0 change matter.</div>
+<script type="module">
+import * as THREE from 'three';
+import {VRButton} from 'three/addons/webxr/VRButton.js';
+
+/* ---------- matter types ---------- */
+const N=7000,CS=.1,HS=16384,rnd=Math.random;
+const TYPES=[
+ {n:'Water',c:[.16,.62,1],r:.02,g:1,dr:.15,rest:.1,fr:.6,rep:250,coh:14,vis:4,hc:.3,pair:1,rate:140},
+ {n:'Goo',c:[.5,1,.2],hue:[.22,.45],r:.03,g:.7,dr:1.2,rest:0,fr:9,rep:150,coh:110,vis:6,hc:.75,pair:1,rate:50},
+ {n:'Fire',c:[1,.6,.1],r:.035,g:-.35,dr:.7,rest:0,fr:2,hc:.4,glow:1,life:[1.1,2.2],jit:7,rate:160},
+ {n:'Lava',c:[.9,.28,.04],r:.035,g:.9,dr:2.2,rest:0,fr:6,rep:200,coh:120,vis:8,hc:.5,pair:1,glow:1,rate:45},
+ {n:'Sand',c:[.92,.76,.4],r:.014,g:1,dr:.2,rest:.05,fr:14,rep:150,coh:0,vis:2,hc:.3,pair:1,rate:200},
+ {n:'Stardust',c:[.7,.85,1],r:.012,g:.03,dr:1.4,rest:.5,fr:1,hc:.5,glow:1,life:[8,14],jit:2.5,rate:120},
+ {n:'Plasma',c:[.2,.9,1],r:.02,g:0,dr:.6,rest:.5,fr:1,hc:.3,glow:1,life:[1,2.2],jit:26,rate:120},
+ {n:'Bubbles',c:[.45,.8,1],r:.045,g:-.1,dr:1.2,rest:.3,fr:1,hc:.2,glow:1,life:[10,16],jit:.6,rate:14},
+ {n:'Bouncy',c:[1,1,1],hue:[0,1],r:.04,g:1,dr:.02,rest:.85,fr:.3,rep:120,coh:0,vis:0,hc:.4,pair:1,rate:12},
+ {n:'Fireflies',c:[.8,1,.3],r:.015,g:0,dr:1,rest:.5,fr:1,hc:.5,glow:1,life:[18,30],jit:1.4,rate:30}
+];
+let cap=4500,cur=0,gMul=1,sel=0,T=0,cool=0;
+const P=new Float32Array(N*3),V=new Float32Array(N*3),Col=new Float32Array(N*3),L=new Float32Array(N),LM=new Float32Array(N),S=new Float32Array(N);
+const ty=new Uint8Array(N),al=new Uint8Array(N),nxt=new Int32Array(N),hd=new Int32Array(HS);
+const col=new THREE.Color();
+
+function spawn(t,x,y,z,vx,vy,vz){
+ const i=cur++%cap,d=TYPES[t],k=i*3;
+ al[i]=1;ty[i]=t;P[k]=x;P[k+1]=y;P[k+2]=z;V[k]=vx;V[k+1]=vy;V[k+2]=vz;S[i]=rnd();
+ L[i]=LM[i]=d.life?d.life[0]+rnd()*(d.life[1]-d.life[0]):-1;
+ if(d.hue){col.setHSL(d.hue[0]+rnd()*(d.hue[1]-d.hue[0]),.85,.55);Col[k]=col.r;Col[k+1]=col.g;Col[k+2]=col.b}
+ else{const b=.85+rnd()*.3;for(let c=0;c<3;c++)Col[k+c]=Math.pow(Math.min(1,d.c[c]*b),2.2)}
+}
+
+/* ---------- scene ---------- */
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(innerWidth,innerHeight);
+renderer.xr.enabled=true;renderer.xr.setReferenceSpaceType('local-floor');
+document.body.appendChild(renderer.domElement);
+document.body.appendChild(VRButton.createButton(renderer)); // requests hand-tracking by default
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x05060d);scene.fog=new THREE.Fog(0x05060d,5,14);
+const camera=new THREE.PerspectiveCamera(70,innerWidth/innerHeight,.02,50);
+scene.add(new THREE.HemisphereLight(0x99aaff,0x331133,1.1));
+const dl=new THREE.DirectionalLight(0xffffff,1.3);dl.position.set(1,3,1.5);scene.add(dl);
+scene.add(new THREE.GridHelper(6,30,0x2a6fa0,0x14243a));
+{const g=new THREE.BufferGeometry(),a=new Float32Array(1200);
+ for(let i=0;i<1200;i+=3){const u=rnd()*6.28,v=Math.acos(2*rnd()-1),r=9+rnd()*3;a[i]=r*Math.sin(v)*Math.cos(u);a[i+1]=Math.abs(r*Math.cos(v))+.5;a[i+2]=r*Math.sin(v)*Math.sin(u)}
+ g.setAttribute('position',new THREE.BufferAttribute(a,3));scene.add(new THREE.Points(g,new THREE.PointsMaterial({size:.04,color:0x8899cc,fog:false})))}
+
+function inst(geo,mat,n){const m=new THREE.InstancedMesh(geo,mat,n);m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+ m.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(n*3),3);m.frustumCulled=false;m.count=0;scene.add(m);return m}
+const SOLID_DETAIL=1; // lower to 0 if a headset struggles
+const solid=inst(new THREE.IcosahedronGeometry(1,SOLID_DETAIL),new THREE.MeshPhongMaterial({shininess:90,specular:0x889abb}),N);
+const GS=2.4; // glow sprite size relative to particle radius
+const glow=inst(new THREE.PlaneGeometry(2,2),new THREE.ShaderMaterial({transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,
+ vertexShader:`varying vec2 vUv;varying vec3 vC;
+  void main(){vUv=uv;vC=instanceColor;vec4 c=modelViewMatrix*instanceMatrix*vec4(0.,0.,0.,1.);
+   c.xy+=position.xy*length(instanceMatrix[0].xyz);gl_Position=projectionMatrix*c;}`,
+ fragmentShader:`varying vec2 vUv;varying vec3 vC;
+  void main(){float d=length(vUv-.5)*2.;float a=1.-smoothstep(0.,1.,d);a*=a;if(a<.01)discard;gl_FragColor=vec4(vC*.75,a);}`}),N);
+
+/* ---------- hands (25 joints + virtual palm collider each) ---------- */
+const JN=['wrist'];
+for(const f of ['thumb','index-finger','middle-finger','ring-finger','pinky-finger'])
+ for(const s of (f==='thumb'?['metacarpal','phalanx-proximal','phalanx-distal','tip']:['metacarpal','phalanx-proximal','phalanx-intermediate','phalanx-distal','tip']))JN.push(f+'-'+s);
+const ix=n=>JN.indexOf(n),TT=ix('thumb-tip'),IT=ix('index-finger-tip'),IM=ix('index-finger-metacarpal'),MM=ix('middle-finger-metacarpal'),PM=ix('pinky-finger-metacarpal');
+const FT=[IT,ix('middle-finger-tip'),ix('ring-finger-tip'),ix('pinky-finger-tip')];
+const RAD=[...JN.map(n=>n.endsWith('tip')?.011:(n==='wrist'||n.endsWith('metacarpal'))?.02:.013),.045]; // index 25 = palm
+const hands=[0,1].map(i=>{const o=renderer.xr.getHand(i);scene.add(o);return{o,p:new Float32Array(78),v:new Float32Array(78),on:0,pinch:0,fist:0,acc:0}});
+const hm=new THREE.InstancedMesh(new THREE.SphereGeometry(1,8,6),new THREE.MeshBasicMaterial({transparent:true,opacity:.55,depthWrite:false}),52);
+hm.frustumCulled=false;hm.count=0;scene.add(hm);
+const m4=new THREE.Matrix4(),sv=new THREE.Vector3(),pv=new THREE.Vector3(),qt=new THREE.Quaternion(),cc=new THREE.Color(),v1=new THREE.Vector3(),v2=new THREE.Vector3();
+
+function put(H,c,x,y,z,was,dt){const k=c*3;
+ if(was){H.v[k]=H.v[k]*.5+(x-H.p[k])/dt*.5;H.v[k+1]=H.v[k+1]*.5+(y-H.p[k+1])/dt*.5;H.v[k+2]=H.v[k+2]*.5+(z-H.p[k+2])/dt*.5}
+ else H.v[k]=H.v[k+1]=H.v[k+2]=0;
+ H.p[k]=x;H.p[k+1]=y;H.p[k+2]=z}
+
+function read(dt){
+ for(const H of hands){
+  const J=H.o.joints,was=H.on;
+  H.on=(J.wrist&&J['index-finger-tip']&&J.wrist.visible)?1:0;
+  if(!H.on){H.pinch=H.fist=0;continue}
+  for(let c=0;c<25;c++){const q=J[JN[c]].position;put(H,c,q.x,q.y,q.z,was,dt)}
+  const p=H.p;put(H,25,(p[0]+p[IM*3]+p[MM*3]+p[PM*3])/4,(p[1]+p[IM*3+1]+p[MM*3+1]+p[PM*3+1])/4,(p[2]+p[IM*3+2]+p[MM*3+2]+p[PM*3+2])/4,was,dt);
+  const D=(a,b)=>Math.hypot(p[a*3]-p[b*3],p[a*3+1]-p[b*3+1],p[a*3+2]-p[b*3+2]);
+  let fa=0;for(const f of FT)fa+=D(f,MM);fa/=4;
+  H.fist=fa<(H.fist?.12:.095)?1:0;
+  H.pinch=(!H.fist&&D(TT,IT)<(H.pinch?.036:.022))?1:0;
+  if(H.pinch){ // pinch = spawn stream from the fingertips, aimed along the index finger
+   let dx=p[IT*3]-p[IM*3],dy=p[IT*3+1]-p[IM*3+1],dz=p[IT*3+2]-p[IM*3+2];const l=Math.hypot(dx,dy,dz)||1;dx/=l;dy/=l;dz/=l;
+   const x=(p[TT*3]+p[IT*3])/2+dx*.07,y=(p[TT*3+1]+p[IT*3+1])/2+dy*.07,z=(p[TT*3+2]+p[IT*3+2])/2+dz*.07,j=()=>rnd()-.5;
+   H.acc+=TYPES[sel].rate*dt;
+   while(H.acc>=1){H.acc--;spawn(sel,x+j()*.012,y+j()*.012,z+j()*.012,H.v[75]*.7+dx*1.1+j()*.3,H.v[76]*.7+dy*1.1+j()*.3,H.v[77]*.7+dz*1.1+j()*.3)}
+  } else if(!H.fist&&T>cool){ // poke a palette orb with the index fingertip
+   for(const o of orbs){o.m.getWorldPosition(v1);
+    if(Math.hypot(v1.x-p[IT*3],v1.y-p[IT*3+1],v1.z-p[IT*3+2])<.05){pick(o.it.k);cool=T+.5;break}}
+  }
+ }
+}
+
+/* ---------- palette: pokeable orbs floating in front of you ---------- */
+const pal=new THREE.Group();pal.position.set(0,1.1,0);scene.add(pal);
+function label(t){const c=document.createElement('canvas');c.width=256;c.height=64;const x=c.getContext('2d');
+ x.font='bold 36px system-ui,sans-serif';x.textAlign='center';x.fillStyle='#fff';x.shadowColor='#000';x.shadowBlur=6;x.fillText(t,128,44);
+ const s=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),depthTest:false,transparent:true}));s.scale.set(.13,.0325,1);s.renderOrder=9;return s}
+const items=[...TYPES.map((d,i)=>({n:d.n,c:d.c,k:i})),{n:'Zero-G',c:[.7,.45,1],k:'g'},{n:'Clear',c:[1,.3,.35],k:'x'}];
+const orbs=items.map((it,i)=>{const a=(i-(items.length-1)/2)*.19;
+ const m=new THREE.Mesh(new THREE.SphereGeometry(.035,14,10),new THREE.MeshBasicMaterial({color:new THREE.Color().setRGB(it.c[0],it.c[1],it.c[2],THREE.SRGBColorSpace)}));
+ m.position.set(Math.sin(a)*.55,0,-Math.cos(a)*.55);const s=label(it.n);s.position.set(0,i%2?.1:.065,0);m.add(s);pal.add(m);return{m,it}});
+function pick(k){if(typeof k==='number')sel=k;else if(k==='g')gMul=gMul?0:1;else al.fill(0)}
+function place(){const c=renderer.xr.getCamera();c.getWorldPosition(v1);c.getWorldDirection(v2);
+ pal.position.set(v1.x,v1.y-.4,v1.z);pal.rotation.y=Math.atan2(-v2.x,-v2.z);pal.updateMatrixWorld(true)}
+
+/* ---------- physics ---------- */
+const H3=(x,y,z)=>((x*73856093)^(y*19349663)^(z*83492791))&(HS-1),cell=v=>Math.floor(v/CS)+64;
+function pop(i){al[i]=0;const k=i*3;for(let n=0;n<6;n++)spawn(0,P[k],P[k+1],P[k+2],(rnd()-.5)*1.4,rnd()*1.2,(rnd()-.5)*1.4)}
+
+function step(dt){
+ hd.fill(-1);
+ for(let i=0;i<cap;i++){if(!al[i]||!TYPES[ty[i]].pair)continue;const k=i*3,h=H3(cell(P[k]),cell(P[k+1]),cell(P[k+2]));nxt[i]=hd[h];hd[h]=i}
+ for(let i=0;i<cap;i++){ // pair forces: soft repulsion, cohesion, viscosity
+  if(!al[i])continue;const a=TYPES[ty[i]];if(!a.pair)continue;
+  const k=i*3,cx=cell(P[k]),cy=cell(P[k+1]),cz=cell(P[k+2]);
+  for(let x=-1;x<2;x++)for(let y=-1;y<2;y++)for(let z=-1;z<2;z++)
+   for(let j=hd[H3(cx+x,cy+y,cz+z)];j>=0;j=nxt[j]){
+    if(j<=i)continue;
+    const q=j*3,ex=P[q]-P[k],ey=P[q+1]-P[k+1],ez=P[q+2]-P[k+2],d2=ex*ex+ey*ey+ez*ez;
+    if(d2>=CS*CS||d2<1e-9)continue;
+    const b=TYPES[ty[j]],dist=Math.sqrt(d2),rr=(a.r+b.r)*1.15;
+    const f=(dist<rr?-(a.rep+b.rep)*.5*(rr-dist)/rr:(a.coh+b.coh)*.5*(CS-dist)/(CS-rr))*dt/dist;
+    V[k]+=ex*f;V[k+1]+=ey*f;V[k+2]+=ez*f;V[q]-=ex*f;V[q+1]-=ey*f;V[q+2]-=ez*f;
+    const w=(1-dist/CS)*(a.vis+b.vis)*.12*dt;
+    for(let c=0;c<3;c++){const dv=(V[q+c]-V[k+c])*w;V[k+c]+=dv;V[q+c]-=dv}
+   }
+ }
+ for(let i=0;i<cap;i++){ // forces, hand collisions, integration
+  if(!al[i])continue;const id=ty[i],d=TYPES[id],k=i*3;
+  if(L[i]>0){L[i]-=dt;if(L[i]<=0){al[i]=0;continue}}
+  let ax=0,ay=-9.8*d.g*gMul,az=0;
+  if(d.jit){const s=S[i]*50;ax=Math.sin(T*3.1+s*7.3)*d.jit;ay+=Math.sin(T*2.7+s*11.1)*d.jit;az=Math.sin(T*3.7+s*5.9)*d.jit}
+  let dead=0;
+  for(const H of hands){
+   if(!H.on)continue;
+   let dx=H.p[75]-P[k],dy=H.p[76]-P[k+1],dz=H.p[77]-P[k+2];const pd=dx*dx+dy*dy+dz*dz;
+   if(pd>.09)continue;
+   if(id===9&&pd>.0004){const l=Math.sqrt(pd);ax+=dx/l*1.8;ay+=dy/l*1.8;az+=dz/l*1.8} // fireflies swarm to hands
+   if(H.fist&&pd<.04){ax+=dx*55;ay+=dy*55;az+=dz*55;V[k]+=(H.v[75]-V[k])*.08;V[k+1]+=(H.v[76]-V[k+1])*.08;V[k+2]+=(H.v[77]-V[k+2])*.08}
+   for(let c=0;c<26;c++){
+    const q=c*3;dx=P[k]-H.p[q];dy=P[k+1]-H.p[q+1];dz=P[k+2]-H.p[q+2];
+    const R=RAD[c]+d.r,dd=dx*dx+dy*dy+dz*dz;
+    if(dd<R*R){
+     if(id===7){pop(i);dead=1;break}
+     const dist=Math.sqrt(dd)||1e-4,ux=dx/dist,uy=dy/dist,uz=dz/dist;
+     P[k]=H.p[q]+ux*R;P[k+1]=H.p[q+1]+uy*R;P[k+2]=H.p[q+2]+uz*R;
+     const vn=(V[k]-H.v[q])*ux+(V[k+1]-H.v[q+1])*uy+(V[k+2]-H.v[q+2])*uz;
+     if(vn<0){const m=vn*(1+d.rest*.5);V[k]-=ux*m;V[k+1]-=uy*m;V[k+2]-=uz*m}
+     V[k]+=(H.v[q]-V[k])*d.hc*.5;V[k+1]+=(H.v[q+1]-V[k+1])*d.hc*.5;V[k+2]+=(H.v[q+2]-V[k+2])*d.hc*.5;
+    }
+   }
+   if(dead)break;
+  }
+  if(dead)continue;
+  V[k]+=ax*dt;V[k+1]+=ay*dt;V[k+2]+=az*dt;
+  const f=Math.max(0,1-d.dr*dt);V[k]*=f;V[k+1]*=f;V[k+2]*=f;
+  const sp=V[k]*V[k]+V[k+1]*V[k+1]+V[k+2]*V[k+2];if(sp>64){const s=8/Math.sqrt(sp);V[k]*=s;V[k+1]*=s;V[k+2]*=s}
+  P[k]+=V[k]*dt;P[k+1]+=V[k+1]*dt;P[k+2]+=V[k+2]*dt;
+  if(P[k+1]<d.r){P[k+1]=d.r;if(V[k+1]<0)V[k+1]=V[k+1]<-.4?-V[k+1]*d.rest:0;const fh=Math.max(0,1-d.fr*dt);V[k]*=fh;V[k+2]*=fh}
+  if(P[k+1]>4){P[k+1]=4;V[k+1]*=-.2}
+  if(P[k]>2.8){P[k]=2.8;V[k]*=-.3}else if(P[k]<-2.8){P[k]=-2.8;V[k]*=-.3}
+  if(P[k+2]>2.8){P[k+2]=2.8;V[k+2]*=-.3}else if(P[k+2]<-2.8){P[k+2]=-2.8;V[k+2]*=-.3}
+ }
+}
+
+/* ---------- drawing ---------- */
+function draw(){
+ let a=0,b=0;const sm=solid.instanceMatrix.array,sc=solid.instanceColor.array,gm=glow.instanceMatrix.array,gc=glow.instanceColor.array;
+ for(let i=0;i<cap;i++){
+  if(!al[i])continue;const id=ty[i],d=TYPES[id],k=i*3,f=L[i]>0?L[i]/LM[i]:1;
+  let s=d.r,r=Col[k],g=Col[k+1],bl=Col[k+2];
+  if(d.glow){
+   if(id===2){s*=.35+1.3*f;r=.5+.5*f;g=.08+.8*f*f;bl=.01+.3*f*f*f}
+   else if(id===3){const w=.8+.4*Math.sin(T*2+S[i]*30);r*=w;g*=w;bl*=w}
+   else if(id===5){const w=.6+.4*Math.sin(T*6+S[i]*50),e=Math.min(1,f*5);s*=w;r*=w*e;g*=w*e;bl*=w*e}
+   else if(id===6){const e=Math.min(1,f*4);r=S[i]*e;g=(.9-.6*S[i])*e;bl=e;s*=.5+f}
+   else if(id===7){r*=.45;g*=.45;bl*=.45}
+   else if(id===9){const w=Math.max(0,Math.sin(T*3+S[i]*60));s*=.3+w;r*=w;g*=w;bl*=w}
+   const o=b*16,c=b*3;gm[o]=gm[o+5]=gm[o+10]=s*GS;gm[o+12]=P[k];gm[o+13]=P[k+1];gm[o+14]=P[k+2];gm[o+15]=1;gc[c]=r;gc[c+1]=g;gc[c+2]=bl;b++;
+  }else{
+   const o=a*16,c=a*3;sm[o]=sm[o+5]=sm[o+10]=s;sm[o+12]=P[k];sm[o+13]=P[k+1];sm[o+14]=P[k+2];sm[o+15]=1;sc[c]=r;sc[c+1]=g;sc[c+2]=bl;a++;
+  }
+ }
+ solid.count=a;glow.count=b;
+ for(const m of [solid,glow]){m.instanceMatrix.needsUpdate=true;m.instanceColor.needsUpdate=true}
+ for(const o of orbs)o.m.scale.setScalar((o.it.k===sel||(o.it.k==='g'&&!gMul))?1.4:1);
+}
+function drawHands(){
+ let n=0;
+ for(const H of hands){if(!H.on)continue;const q=H.fist?[1,1,1]:H.pinch?TYPES[sel].c:[.55,.75,1];cc.setRGB(q[0],q[1],q[2]);
+  for(let c=0;c<26;c++){const k=c*3;sv.setScalar(RAD[c]);m4.compose(pv.set(H.p[k],H.p[k+1],H.p[k+2]),qt,sv);hm.setMatrixAt(n,m4);hm.setColorAt(n,cc);n++}}
+ hm.count=n;hm.instanceMatrix.needsUpdate=true;if(hm.instanceColor)hm.instanceColor.needsUpdate=true;
+}
+
+/* ---------- desktop preview ---------- */
+let md=0,mx=0,my=0,da=0,fr=0;
+const ptr=e=>{mx=e.clientX/innerWidth*2-1;my=-(e.clientY/innerHeight*2-1)};
+addEventListener('pointerdown',e=>{if(e.target===renderer.domElement){md=1;ptr(e)}});
+addEventListener('pointerup',()=>md=0);addEventListener('pointermove',ptr);
+addEventListener('keydown',e=>{const n='1234567890'.indexOf(e.key);if(n>=0&&n<TYPES.length)sel=n});
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+function desktop(dt){
+ const a=T*.12;camera.position.set(Math.sin(a)*2.6,1.4,Math.cos(a)*2.6);camera.lookAt(0,.9,0);camera.updateMatrixWorld();
+ if(md){v1.set(mx,my,.5).unproject(camera).sub(camera.position).normalize();da+=TYPES[sel].rate*dt;
+  while(da>=1){da--;spawn(sel,camera.position.x+v1.x*1.2+(rnd()-.5)*.03,camera.position.y+v1.y*1.2,camera.position.z+v1.z*1.2,v1.x*2.5,v1.y*2.5,v1.z*2.5)}}
+ else{fr++;
+  for(let n=0;n<2;n++){spawn(0,-.6,1.8,0,.5+rnd()*.5,0,rnd()*.5-.25);spawn(2,.6+(rnd()-.5)*.08,.05,(rnd()-.5)*.08,0,.3,0)}
+  if(fr%3===0)spawn(1,0,2.2,0,rnd()*.3-.15,0,rnd()*.3-.15);if(fr%8===0)spawn(5,(rnd()-.5)*2,1.5+rnd(),(rnd()-.5)*2,0,0,0)}
+}
+
+/* ---------- main loop ---------- */
+let last=0,fT=0,fN=0,plc=0;const hint=document.getElementById('hint');
+renderer.xr.addEventListener('sessionstart',()=>{plc=40;hint.style.display='none'});
+renderer.xr.addEventListener('sessionend',()=>{hint.style.display=''});
+renderer.setAnimationLoop(t=>{
+ const raw=(t-last)/1000;last=t;const dt=Math.min(Math.max(raw,.001),.02);T+=dt;
+ const xr=renderer.xr.isPresenting;
+ if(raw<.1){fT+=raw;fN++}
+ if(fT>1){const av=fT/fN,tg=xr?.0145:.0185; // keep frame rate: shrink or grow the live particle cap
+  if(av>tg&&cap>1500)cap=Math.floor(cap*.9);else if(av<tg*.88&&cap<N)cap=Math.min(N,Math.floor(cap*1.06));
+  for(let i=cap;i<N;i++)al[i]=0;fT=fN=0}
+ if(xr){if(plc>0&&--plc===0)place();read(dt)}else{hands.forEach(h=>h.on=0);desktop(dt)}
+ step(dt);draw();drawHands();renderer.render(scene,camera);
+});
+</script></body></html>
