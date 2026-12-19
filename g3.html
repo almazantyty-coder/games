@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PRISMFALL — Mixed Reality Particle Instrument</title>
+<style>
+:root{--bg:#07060d;--fg:#f1eefc;--mut:#a29bc2;--a:#7c5cff;--b:#00e5c3}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:radial-gradient(120% 90% at 50% 0%,#1b1038,var(--bg) 60%);color:var(--fg);font-family:system-ui,"Segoe UI",sans-serif}
+main{min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:28px;text-align:center}
+h1{margin:0;font-size:clamp(34px,9vw,76px);letter-spacing:.16em;background:linear-gradient(90deg,#ff5fa2,#ffd25f,#5fffd0,#6aa8ff,#b57cff);-webkit-background-clip:text;background-clip:text;color:transparent}
+p{margin:0;max-width:48ch;color:var(--mut);line-height:1.55}
+ul{margin:0;padding:0;list-style:none;display:grid;gap:8px;max-width:48ch;text-align:left;color:var(--fg)}
+li b{color:var(--b)}
+button{font:600 19px system-ui;color:#0b0716;background:linear-gradient(90deg,var(--b),var(--a));border:0;border-radius:999px;padding:16px 34px;cursor:pointer}
+button:disabled{opacity:.4;cursor:not-allowed}
+#msg{min-height:1.5em;color:#ffb4c8}
+small{color:var(--mut);opacity:.8}
+</style>
+</head>
+<body>
+<main>
+  <h1>PRISMFALL</h1>
+  <p>A mixed-reality particle instrument. Thousands of glowing specks float in your real room and respond to your bare hands.</p>
+  <ul>
+    <li><b>Touch</b> — your fingertips push the light around</li>
+    <li><b>Pinch</b> — makes a swirling gravity well at your fingers</li>
+    <li><b>Pinch with both hands</b> — changes the color palette</li>
+    <li><b>Controllers</b> — trigger pulls, grip pushes</li>
+  </ul>
+  <button id="go" disabled>Enter Mixed Reality</button>
+  <div id="msg"></div>
+  <small>Quest 3 / 3S / Pro · Meta Quest Browser · needs HTTPS</small>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(function(){
+const N = 6000;                         // particle count (safe for Quest 3 / 3S)
+const C = new THREE.Vector3(0, 1.2, -0.7); // cluster centre (re-placed in front of you on entry)
+const R = 0.38;                         // cluster radius in metres
+
+const renderer = new THREE.WebGLRenderer({antialias:true, alpha:true, powerPreference:'high-performance'});
+renderer.setPixelRatio(1);
+renderer.setClearColor(0x000000, 0);    // transparent => passthrough shows through
+renderer.xr.enabled = true;
+renderer.xr.setReferenceSpaceType('local');
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(70, 1, 0.01, 20);
+
+// ---- particles ----
+const pos = new Float32Array(N*3), vel = new Float32Array(N*3);
+const spd = new Float32Array(N), seed = new Float32Array(N);
+function scatter(){
+  for(let i=0;i<N;i++){
+    let x,y,z; do{x=Math.random()*2-1;y=Math.random()*2-1;z=Math.random()*2-1;}while(x*x+y*y+z*z>1);
+    const k=i*3;
+    pos[k]=C.x+x*R*.8; pos[k+1]=C.y+y*R*.8; pos[k+2]=C.z+z*R*.8;
+    vel[k]=vel[k+1]=vel[k+2]=0; seed[i]=Math.random(); spd[i]=0;
+  }
+}
+scatter();
+const geo = new THREE.BufferGeometry();
+const posAttr = new THREE.BufferAttribute(pos,3).setUsage(THREE.DynamicDrawUsage);
+const spdAttr = new THREE.BufferAttribute(spd,1).setUsage(THREE.DynamicDrawUsage);
+geo.setAttribute('position', posAttr);
+geo.setAttribute('spd', spdAttr);
+geo.setAttribute('seed', new THREE.BufferAttribute(seed,1));
+geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 100);
+
+const PALETTES = [ [0.0,1.0], [0.52,0.28], [0.82,0.25], [0.04,0.14] ]; // [base hue, hue range]
+let pal = 0;
+const mat = new THREE.ShaderMaterial({
+  uniforms:{ uPal:{value:new THREE.Vector2(PALETTES[0][0],PALETTES[0][1])} },
+  transparent:true, depthWrite:false, blending:THREE.AdditiveBlending,
+  vertexShader:`
+    attribute float spd; attribute float seed; uniform vec2 uPal; varying vec3 vC;
+    vec3 hsv(vec3 c){vec4 K=vec4(1.,2./3.,1./3.,3.);vec3 p=abs(fract(c.xxx+K.xyz)*6.-K.www);return c.z*mix(K.xxx,clamp(p-K.xxx,0.,1.),c.y);}
+    void main(){
+      float h = uPal.x + uPal.y*(seed*.55 + spd*.3);
+      vC = hsv(vec3(fract(h), .72, .55 + min(spd,1.2)*.55));
+      vec4 mv = modelViewMatrix*vec4(position,1.);
+      gl_PointSize = clamp(750.*(.010+.007*seed)/-mv.z, 1., 26.);
+      gl_Position = projectionMatrix*mv;
+    }`,
+  fragmentShader:`
+    varying vec3 vC;
+    void main(){ vec2 d=gl_PointCoord-.5; float r=dot(d,d); if(r>.25) discard; gl_FragColor=vec4(vC, smoothstep(.25,0.,r)); }`
+});
+scene.add(new THREE.Points(geo, mat));
+
+// ---- hands & controllers ----
+const hands = [0,1].map(i=>{ const h=renderer.xr.getHand(i); scene.add(h); return h; });
+const ctrls = [0,1].map(i=>{
+  const c = renderer.xr.getController(i);
+  c.userData = {hand:false, sel:false, sq:false, on:false, prev:new THREE.Vector3()};
+  c.addEventListener('connected', e=>{ c.userData.hand = !!(e.data && e.data.hand); c.userData.on = true; });
+  c.addEventListener('disconnected', ()=>{ c.userData.on = false; });
+  c.addEventListener('selectstart', ()=>c.userData.sel=true);
+  c.addEventListener('selectend',   ()=>c.userData.sel=false);
+  c.addEventListener('squeezestart',()=>c.userData.sq=true);
+  c.addEventListener('squeezeend',  ()=>c.userData.sq=false);
+  scene.add(c); return c;
+});
+const TIP_NAMES = ['thumb-tip','index-finger-tip','middle-finger-tip','ring-finger-tip','pinky-finger-tip'];
+const dots = [];
+for(let i=0;i<12;i++){
+  const m = new THREE.Mesh(new THREE.SphereGeometry(0.008,10,8), new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.55}));
+  m.visible=false; scene.add(m); dots.push(m);
+}
+
+// slots: up to 12 touch points (10 fingertips + 2 controllers)
+const tp = new Float32Array(36), tv = new Float32Array(36), tprev = new Float32Array(36), tOn = new Uint8Array(12);
+const wells = []; // [x,y,z,strength]
+let lastCycle = 0;
+
+function gather(dt, now){
+  tOn.fill(0); wells.length = 0; let pinches = 0, sels = 0;
+  for(let h=0;h<2;h++){
+    const j = hands[h].joints; if(!j) continue;
+    for(let f=0;f<5;f++){
+      const jt = j[TIP_NAMES[f]]; const s = h*5+f;
+      if(!jt || jt.visible===false) continue;
+      const p = jt.position, k = s*3;
+      tv[k]=(p.x-tprev[k])/dt; tv[k+1]=(p.y-tprev[k+1])/dt; tv[k+2]=(p.z-tprev[k+2])/dt;
+      if(!tprev[k] && !tprev[k+1] && !tprev[k+2]){tv[k]=tv[k+1]=tv[k+2]=0;}
+      tp[k]=p.x; tp[k+1]=p.y; tp[k+2]=p.z; tprev[k]=p.x; tprev[k+1]=p.y; tprev[k+2]=p.z; tOn[s]=1;
+    }
+    const th=j['thumb-tip'], ix=j['index-finger-tip'];
+    if(th && ix && th.visible!==false && ix.visible!==false && th.position.distanceTo(ix.position) < 0.028){
+      wells.push([(th.position.x+ix.position.x)/2,(th.position.y+ix.position.y)/2,(th.position.z+ix.position.z)/2,1]);
+      pinches++;
+    }
+  }
+  for(let c=0;c<2;c++){
+    const u = ctrls[c].userData; if(!u.on || u.hand) continue;
+    const p = ctrls[c].position, s = 10+ (c?1:0), k = s*3;
+    tv[k]=(p.x-tprev[k])/dt; tv[k+1]=(p.y-tprev[k+1])/dt; tv[k+2]=(p.z-tprev[k+2])/dt;
+    tp[k]=p.x; tp[k+1]=p.y; tp[k+2]=p.z; tprev[k]=p.x; tprev[k+1]=p.y; tprev[k+2]=p.z; tOn[s]=1;
+    if(u.sel){ wells.push([p.x,p.y,p.z,1]); sels++; }
+    if(u.sq){ wells.push([p.x,p.y,p.z,-1.4]); }
+  }
+  if(pinches>=2 || sels>=2){
+    if(now-lastCycle>1.3){ lastCycle=now; pal=(pal+1)%PALETTES.length; mat.uniforms.uPal.value.set(PALETTES[pal][0],PALETTES[pal][1]); }
+  }
+  for(let s=0;s<12;s++){ dots[s].visible=!!tOn[s]; if(tOn[s]) dots[s].position.set(tp[s*3],tp[s*3+1],tp[s*3+2]); }
+}
+
+function step(dt, t){
+  const TR = 0.11;
+  for(let i=0;i<N;i++){
+    const k=i*3; let x=pos[k],y=pos[k+1],z=pos[k+2],vx=vel[k],vy=vel[k+1],vz=vel[k+2];
+    // gentle ambient flow
+    vx += (Math.sin(y*4.1+t*.7)+Math.cos(z*3.3-t*.5))*.12*dt;
+    vy += (Math.sin(z*4.3+t*.6)+Math.cos(x*3.1+t*.4))*.12*dt;
+    vz += (Math.sin(x*4.7-t*.5)+Math.cos(y*3.7+t*.3))*.12*dt;
+    // soft tether to the cluster
+    const hx=x-C.x, hy=y-C.y, hz=z-C.z, hd=Math.sqrt(hx*hx+hy*hy+hz*hz)+1e-5;
+    if(hd>R){ const pull=(hd-R)*5*dt/hd; vx-=hx*pull; vy-=hy*pull; vz-=hz*pull; }
+    // fingertips push
+    for(let s=0;s<12;s++){
+      if(!tOn[s]) continue;
+      const q=s*3, dx=x-tp[q], dy=y-tp[q+1], dz=z-tp[q+2], d2=dx*dx+dy*dy+dz*dz;
+      if(d2<TR*TR){
+        const d=Math.sqrt(d2)+1e-4, w=1-d/TR, f=(w*w*16+w*6)*dt/d;
+        vx+=dx*f+tv[q]*w*dt*6; vy+=dy*f+tv[q+1]*w*dt*6; vz+=dz*f+tv[q+2]*w*dt*6;
+      }
+    }
+    // pinch / trigger wells
+    for(let w=0;w<wells.length;w++){
+      const W=wells[w], dx=W[0]-x, dy=W[1]-y, dz=W[2]-z, d=Math.sqrt(dx*dx+dy*dy+dz*dz)+.03;
+      if(d>.7) continue;
+      const pull=Math.min(16,2.4/(d+.08))*W[3]*dt/d;
+      vx+=dx*pull; vy+=dy*pull; vz+=dz*pull;
+      if(W[3]>0){ const sw=pull*.7; vx+=dz*sw; vz-=dx*sw; }
+    }
+    const damp=1-1.1*dt; vx*=damp; vy*=damp; vz*=damp;
+    const sp=Math.sqrt(vx*vx+vy*vy+vz*vz);
+    if(sp>4){ const c=4/sp; vx*=c; vy*=c; vz*=c; }
+    pos[k]=x+vx*dt; pos[k+1]=y+vy*dt; pos[k+2]=z+vz*dt;
+    vel[k]=vx; vel[k+1]=vy; vel[k+2]=vz;
+    spd[i]=spd[i]*.9+Math.min(sp*.5,1.5)*.1;
+  }
+  posAttr.needsUpdate=true; spdAttr.needsUpdate=true;
+}
+
+// ---- main loop ----
+const clock = new THREE.Clock(); let frames=0, placed=false;
+const vp=new THREE.Vector3(), vd=new THREE.Vector3();
+renderer.setAnimationLoop(()=>{
+  if(!renderer.xr.isPresenting) return;
+  const dt=Math.min(clock.getDelta(),0.033)||0.011, t=clock.elapsedTime;
+  frames++;
+  if(!placed && frames>10){
+    const xc=renderer.xr.getCamera(camera);
+    xc.getWorldPosition(vp); xc.getWorldDirection(vd); vd.y=0; vd.normalize();
+    C.copy(vp).addScaledVector(vd,0.65); C.y=vp.y-0.1;
+    scatter(); placed=true;
+  }
+  gather(dt,t); step(dt,t);
+  renderer.render(scene,camera);
+});
+
+// ---- session entry (mixed reality only) ----
+const btn=document.getElementById('go'), msg=document.getElementById('msg');
+(async function init(){
+  if(!navigator.xr){ msg.textContent='WebXR is not available in this browser. Open this page in the Meta Quest Browser over HTTPS.'; return; }
+  let ok=false; try{ ok=await navigator.xr.isSessionSupported('immersive-ar'); }catch(e){}
+  if(!ok){ msg.textContent='Mixed reality (immersive-ar) is not supported here. Use a Quest 3, 3S or Pro in the Meta Quest Browser.'; return; }
+  btn.disabled=false;
+  btn.onclick=async()=>{
+    btn.disabled=true; msg.textContent='';
+    try{
+      const s=await navigator.xr.requestSession('immersive-ar',{optionalFeatures:['hand-tracking','local-floor']});
+      s.addEventListener('end',()=>{ placed=false; frames=0; btn.disabled=false; });
+      await renderer.xr.setSession(s);
+    }catch(e){ msg.textContent='Could not start: '+e.message; btn.disabled=false; }
+  };
+})();
+})();
+</script>
+</body>
+</html>
